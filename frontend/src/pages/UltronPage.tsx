@@ -5,7 +5,7 @@ import { ChevronDown, Crosshair, Eye, History, LayoutGrid, Mic, MicOff, Send, Se
 import { authHeaders, fetchUltronDiagnostics, synthesizeSpeech, transcribeAudio } from '../lib/api';
 import { cameraCommand, checkLink, fetchHistory, hub, isSynced, listenOnce, loadLink, logTurn, LOOK_SAID, askedLook, lookCommand, onPhone, saveLink, shownLook, speakNative, stopNative, type Cam, type PhoneLink } from '../lib/phone';
 import { drawSphere, fire, makeMesh } from '../lib/neuralSphere';
-import { isHindi, replyIn, replyLanguage } from '../lib/language';
+import { askedLanguage, isHindi, plainAnswer, replyIn, replyLanguage } from '../lib/language';
 import { isBargeIn, isPastEcho, shouldBargeIn, STOP_WORDS } from '../lib/echo';
 import { afterReply, backoff, BANNER, isDown, type Refusal } from '../lib/refusal';
 import { checkNoAudio, checkOwnerPcm, ignoredNote, isIgnoredNote, type Verdict } from '../lib/voiceCheck';
@@ -83,7 +83,7 @@ const isMaleVoice = (id: string) => id[1] === 'm';
 export type Settings = {
   accent: Accent;
   ears: 'browser' | 'whisper'; // browser = Edge/Chrome cloud recognition, live + fast
-  lang: 'en-IN' | 'en-GB' | 'en-US' | 'hi-IN' | 'pt-BR' | 'es-ES';
+  lang: 'en-IN' | 'en-GB' | 'en-US' | 'hi-IN' | 'gu-IN' | 'pt-BR' | 'es-ES';
   engine: 'ultron' | 'browser' | 'kokoro';
   browserVoice: string; // '' = best British voice available
   kokoroVoice: string;
@@ -809,6 +809,8 @@ export function UltronPage() {
    * Words accumulate until you pause for `pauseMs`, so a short breath mid-
    * sentence doesn't cut you off. Returns false when unsupported (→ Whisper).
    */
+  // A new language needs a new session; ending this one starts the next (see onend).
+  useEffect(() => void recogRef.current?.stop(), [settings.lang]);
   const startRecognition = useCallback((): boolean => {
     if (recogRef.current) return true; // already listening
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -983,13 +985,13 @@ export function UltronPage() {
         if (runId !== runIdRef.current) return resolve();
         const s = settingsRef.current;
         // Hindi needs a Hindi voice: an English one mangles it
-        const hindi = isHindi(text);
+        const other = isHindi(text) ? 'hi-IN' : /[\u0a80-\u0aff]/.test(text) ? 'gu-IN' : '';
         // Android's WebView has no speechSynthesis: the phone's own voice instead.
-        if (onPhone()) return void speakNative(text, hindi ? 'hi-IN' : s.lang, isMaleVoice(s.kokoroVoice), s.rate).catch(() => undefined).then(resolve);
+        if (onPhone()) return void speakNative(text, other || s.lang, isMaleVoice(s.kokoroVoice), s.rate).catch(() => undefined).then(resolve);
         const u = new SpeechSynthesisUtterance(text);
-        const v = hindi ? speechSynthesis.getVoices().find((x) => x.lang === 'hi-IN') : pickBrowserVoice(s.browserVoice);
+        const v = other ? speechSynthesis.getVoices().find((x) => x.lang === other) : pickBrowserVoice(s.browserVoice);
         if (v) u.voice = v;
-        if (hindi) u.lang = 'hi-IN';
+        if (other) u.lang = other;
         u.rate = s.rate;
         u.onend = u.onerror = () => resolve();
         speechSynthesis.speak(u);
@@ -1021,7 +1023,10 @@ export function UltronPage() {
 
   // ------------------------------------------------------------- conversation
   const respond = useCallback(
-    async (text: string, spoken = false) => {
+    async (heard: string, spoken = false) => {
+      const text = plainAnswer(heard);
+      const lang = askedLanguage(text);
+      if (lang) update({ lang });
       const runId = ++runIdRef.current;
       const abort = new AbortController();
       abortRef.current = abort;
@@ -2479,6 +2484,7 @@ export function UltronPage() {
                   <option value="en-GB">English (UK)</option>
                   <option value="en-US">English (US)</option>
                   <option value="hi-IN">Hindi (Stark replies in Hindi)</option>
+                  <option value="gu-IN">ગુજરાતી · Gujarati (Stark replies in Gujarati)</option>
                   <option value="pt-BR">Português (Brasil)</option>
                 </select>
               </Tip>

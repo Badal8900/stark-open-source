@@ -9,11 +9,29 @@ export function isHindi(text: string): boolean {
   return deva > 0 && deva >= words.length / 3;
 }
 
+/** "speak Gujarati": the language to switch the window to, or '' when that wasn't asked. */
+export function askedLanguage(said: string): '' | 'en-IN' | 'hi-IN' | 'gu-IN' {
+  const m =
+    /^\W*(?:(?:hey )?(?:stark|ultron)\W+)?(?:please )?(?:(?:speak|talk|reply|answer)(?: to me| with me)?(?: only)?(?: in)?|(?:switch|change)(?: your)?(?: language| voice)?(?: to)?|use(?: an?| the| your)?|add(?: an?)?) (gujarati|gujrati|hindi|english)(?: voice| language| mode)?(?: please| now)?\W*$/i.exec(said) ??
+    /^\W*(gujarati|gujrati|hindi|english) (?:me|mein|ma|maa) (?:bolo|bol|baat karo|vaat karo)\W*$/i.exec(said);
+  if (!m) return /^\W*ગુજરાતીમાં (બોલો|વાત કરો)\W*$/.test(said) ? 'gu-IN' : '';
+  const name = m[1].toLowerCase();
+  return name === 'hindi' ? 'hi-IN' : name === 'english' ? 'en-IN' : 'gu-IN';
+}
+
+/** Just "yes" or "no" in Hindi or Gujarati script, as the plain word the PC checks for. */
+export function plainAnswer(said: string): string {
+  const t = said.replace(/[\s.!,।]+$/g, '').trim();
+  if (/^(હા|હાં|हा|हां|हाँ|હા જી|हां जी|हाँ जी|जी हां|जी हाँ)$/.test(t)) return 'yes';
+  return /^(ના|નહીં|નહિ|ना|नहीं|नहि|नही)$/.test(t) ? 'no' : said;
+}
+
 /** The rule for which language to answer in. brief: for Gemma on the phone, which reads its rules slowly. */
 export function replyLanguage(lang: string, brief = false): string {
   if (lang === 'pt-BR') return 'Always reply in Brazilian Portuguese, whatever language the request is in. Address the user as "senhor".';
   if (lang === 'es-ES') return 'Always reply in Spanish, whatever language the request is in. Say titles like "sir" in Spanish too.';
   if (lang === 'hi-IN') return 'Reply in simple spoken Hindi written in Devanagari script (keep English tech words in Latin letters).';
+  if (lang === 'gu-IN') return 'Always reply in simple spoken Gujarati written in Gujarati script (keep English tech words in Latin letters).';
   if (brief) return 'Reply in English, or in Devanagari if the user speaks Hindi.';
   // Hindi in Latin letters ("haan sir") goes to the English voice and comes out mangled.
   return (

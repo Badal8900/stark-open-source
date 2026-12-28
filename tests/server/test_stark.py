@@ -357,3 +357,30 @@ def test_switches_in_windows_security_are_left_to_the_user(monkeypatch):
     assert click("Quick scan") == "clicked"
     win.Name = "Notepad"
     assert click("Manage settings") == "clicked"
+
+
+def test_he_switches_to_gujarati_and_back(tmp_path, monkeypatch):
+    from ultron import ultron_voice as v
+
+    monkeypatch.setattr(v, "_language_file", lambda: tmp_path / "language")
+    monkeypatch.setattr(v, "_female_file", lambda: tmp_path / "female")
+    assert v.reply_rule() == ""
+    for said in ("Speak in Gujarati", "add a Gujarati voice", "gujarati ma bolo"):
+        (tmp_path / "language").unlink(missing_ok=True)
+        said_back = b._instant("t", said)
+        assert v.language() == "gu", said
+        assert v.voice_for(said_back) == "gu-IN-NiranjanNeural"
+    assert "Gujarati script" in v.reply_rule()
+    (tmp_path / "female").touch()
+    assert v.voice_for("કેમ છો?") == "gu-IN-DhwaniNeural"
+    b._instant("t", "speak English")
+    assert v.language() == "en" and v.reply_rule() == ""
+    assert b._instant("t", "translate this to Gujarati") is None
+
+
+def test_a_yes_in_gujarati_is_a_yes_and_nothing_more_is():
+    from ultron.ultron_voice import plain_answer
+
+    assert plain_answer("હા.") == "yes" and plain_answer("हा") == "yes"
+    assert plain_answer("ના") == "no"
+    assert plain_answer("હા, પણ કાલે") == "હા, પણ કાલે"

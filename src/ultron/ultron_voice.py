@@ -59,6 +59,69 @@ def change(said: str) -> str:
     return f"Done. This is my {'female' if female else 'male'} voice."
 
 
+# The language the owner speaks to him, chosen by saying "speak Gujarati".
+LANGUAGES = {
+    "en": ("English", "Alright. I'll speak English now."),
+    "hi": ("Hindi", "ठीक है, अब मैं हिंदी में बोलूँगा।"),
+    "gu": ("Gujarati", "ભલે, હવે હું ગુજરાતીમાં બોલીશ."),
+}
+
+
+def _language_file():  # noqa: ANN202
+    from ultron.core.paths import get_config_dir
+
+    return get_config_dir() / "language"
+
+
+def language() -> str:
+    """The chosen language's code, or "" when none was chosen."""
+    try:
+        code = _language_file().read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+    return code if code in LANGUAGES else ""
+
+
+def set_language(said: str) -> str:
+    code = (
+        "gu"
+        if re.search("guj|ગુજ|गुज", said, re.I)
+        else "hi"
+        if re.search("hind|हिं|हिन्|હિં", said, re.I)
+        else "en"
+    )
+    path = _language_file()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(code, encoding="utf-8")
+    return LANGUAGES[code][1]
+
+
+def reply_rule() -> str:
+    """For the brain: which language to answer in, when one was chosen."""
+    code = language()
+    if code == "gu":
+        return (
+            " Always reply in simple spoken Gujarati, written in Gujarati script (keep "
+            "English tech words in Latin letters). The user's Gujarati comes from speech "
+            "recognition and may be written in Devanagari or Latin letters: read it as Gujarati."
+        )
+    if code == "hi":
+        return " Always reply in simple spoken Hindi written in Devanagari script."
+    return ""
+
+
+# A whole answer of just yes or no, as speech recognition writes it. Turned into the
+# plain word before anything judges it, so the owner's voice check sees a yes as a yes.
+_JUST_YES = re.compile(r"(હા|હાં|हा|हां|हाँ|હા જી|हां जी|हाँ जी|जी हां|जी हाँ)[\s.!,।]*")
+_JUST_NO = re.compile(r"(ના|નહીં|નહિ|ना|नहीं|नहि|नही)[\s.!,।]*")
+
+
+def plain_answer(text: str) -> str:
+    if _JUST_YES.fullmatch(text.strip()):
+        return "yes"
+    return "no" if _JUST_NO.fullmatch(text.strip()) else text
+
+
 def voice_for(text: str, voice: str | None = None) -> str:
     """The Edge voice to read *text* with: its language, then the voice chosen."""
     lang = (

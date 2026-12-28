@@ -82,10 +82,14 @@ _STOP = re.compile(
 # ponytail: speech-to-text spellings of "Ultron"; add more here if it misses you.
 _ULTRON = r"(stark|starks|starck|starke|staark|(?<=\bhey )(?:start|star|spark|dark|stock)|ultron|ultrons|iron ?tron|iron throne|ultran|ultrin|altron|alltron|all tron|ul tron|ultra on|ultraon|old ron|ultrón)"
 _WAKE_PREFIX = re.compile(r"^\W*(hey|hi|he|okay|ok)?\W*" + _ULTRON + r"\b\W*", re.I)
+_WAKE_LOCAL = re.compile(r"^\W*((हे|હે) )?(स्टार्क|स्टार्ग|અલ્ટ્રોન|સ્ટાર્ક|अल्ट्रॉन)\W*")
 _WAKE_ANY = re.compile(
     r"\b" + _ULTRON + r"\b", re.I
 )  # detection: "Ultron" anywhere in the burst
 _STT_HINTS = "Stark, Ultron, bug bounty, recon, scope, findings, Telegram, Gmail, calendar, reminder, YouTube, Chrome."
+# Gujarati too: Whisper writes it in this script, and hints in Gujarati letters hung it.
+_HI_HINTS = "स्टार्क, क्रोम खोलो. यूट्यूब, व्हाट्सएप, ईमेल, फाइल."
+_APP_HINTS = {"hi": _HI_HINTS, "gu": _HI_HINTS}
 _VIRTUAL = re.compile(
     r"virtual|oculus|vad|stereo mix|sound mapper|hands-free|cable|voicemeeter", re.I
 )
@@ -189,7 +193,10 @@ def _uses_local_omniroute() -> bool:
 
 
 def _stt_language() -> str:
-    return os.environ.get("ULTRON_STT_LANGUAGE", "").strip().lower() or "en"
+    from ultron import ultron_voice
+
+    chosen = os.environ.get("ULTRON_STT_LANGUAGE", "").strip().lower()
+    return ultron_voice.language() or chosen or "en"
 
 
 def _omniroute_cmd() -> str | None:
@@ -643,6 +650,10 @@ class Brain:
 
     @classmethod
     def system_prompt(cls) -> str:
+        from ultron import ultron_voice
+
+        if rule := ultron_voice.reply_rule():
+            return cls.SYSTEM + rule
         reply_language = os.environ.get("ULTRON_REPLY_LANGUAGE", "").strip()
         if not reply_language:
             return cls.SYSTEM
@@ -764,13 +775,30 @@ class Ears:
         )
         return wake, stt
 
+    _wide = None
+
+    def _ears_for(self, stt, lang: str):
+        """The English model hears English only. For any other language a bigger one that
+        knows them all is loaded, the first time it's needed (about 460 MB to download)."""
+        if lang == "en" or os.environ.get("ULTRON_DESKTOP_STT"):
+            return stt
+        if self._wide is None:
+            from faster_whisper import WhisperModel
+
+            log.info("Loading the ears for other languages")
+            self._wide = WhisperModel("small", device="cpu", compute_type="int8")
+        return self._wide
+
     @staticmethod
     def burst_text(wake, audio: np.ndarray) -> str:
         segs, _ = wake.transcribe(
             audio,
             language="en",
             beam_size=1,
-            hotwords="Stark, Ultron",
+            # As an example sentence, not only hot words: "Hey Stark" said the Indian way
+            # was heard as "is done" (19 of 24 test clips woke him; with this, 23).
+            initial_prompt="Hey Stark. Stark, open Chrome. Ultron.",
+            condition_on_previous_text=False,
             without_timestamps=True,
         )
         heard = " ".join(seg.text for seg in segs)
@@ -835,7 +863,8 @@ class Ears:
             # While Ultron talks (and for the room's echo just after) its own voice reaches the
             # mic, so only a much louder voice counts.
             echoing = mouth.speaking or time.time() - mouth.last_spoke < 0.6
-            loud = level > max(noise * (6 if echoing else 3), 500)
+            # 500 missed a soft voice or a quiet mic; in a quiet room 300 is still speech.
+            loud = level > max(noise * (6 if echoing else 3), 500 if echoing else 300)
             if follow and loud:
                 self.app.set_state("hearing")
                 self._hear(stream, stt, [*pre, chunk], noise, wake_word=False)
@@ -894,7 +923,7 @@ class Ears:
             chunk = stream.read(CHUNK)[0][:, 0]
             frames.append(chunk)
             if float(np.sqrt(np.mean(chunk.astype(np.float32) ** 2))) > max(
-                noise * 2.5, 400
+                noise * 2.5, 250
             ):
                 last_voice, voiced = time.time(), True
             if voiced and time.time() - last_voice > s["pause_s"]:
@@ -909,16 +938,29 @@ class Ears:
         self.app.set_state("thinking")
         # beam 5 + the words Ultron hears most: as fast as greedy here, fewer mishearings
         # ("bug boundary"). For more accuracy set ULTRON_DESKTOP_STT=small (about 4x slower on CPU).
-        segs, _ = stt.transcribe(
+        lang = _stt_language()
+        try:
+            ears = self._ears_for(stt, lang)
+        except (
+            Exception
+        ):  # no internet for the first download: English is better than deaf
+            log.warning("Couldn't load the ears for %s", lang, exc_info=True)
+            ears, lang = stt, "en"
+        segs, _ = ears.transcribe(
             audio,
-            language=_stt_language(),
+            language=lang,
             beam_size=5,
             vad_filter=True,
-            initial_prompt=_STT_HINTS,
+            initial_prompt=_STT_HINTS if lang == "en" else _APP_HINTS.get(lang),
+            condition_on_previous_text=lang == "en",
+            # no second tries: on Gujarati they can loop for a minute
+            temperature=[0.0, 0.2, 0.4, 0.6, 0.8, 1.0] if lang == "en" else 0.0,
             hotwords=os.environ.get("ULTRON_STT_HOTWORDS", "").strip() or None,
         )
         text = " ".join(seg.text for seg in segs).strip()
-        text = _WAKE_PREFIX.sub("", text).strip()
+        from ultron.ultron_voice import plain_answer
+
+        text = plain_answer(_WAKE_LOCAL.sub("", _WAKE_PREFIX.sub("", text)).strip())
         log.info("Heard: %s", text[:200])
         if not text or _HALLUCINATION.match(text):
             if wake_word:

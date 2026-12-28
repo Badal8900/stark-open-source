@@ -1807,6 +1807,12 @@ def _learning(what: str, *args: Any) -> str:
     return getattr(learning_mode, what)(*args)
 
 
+def _change_language(m: re.Match[str]) -> str:
+    from ultron import ultron_voice
+
+    return ultron_voice.set_language(m[0])
+
+
 def _change_voice(m: re.Match[str]) -> str:
     from ultron import ultron_voice
 
@@ -1969,6 +1975,18 @@ _INSTANT: list[tuple[re.Pattern[str], Any]] = [
             re.I,
         ),
         _change_voice,
+    ),
+    (
+        re.compile(
+            r"(please )?((speak|talk|reply|answer)( to me| with me)?( only)?( in)?|(switch|change)( your)?"
+            r"( language| voice)?( to)?|use( an?| the| your)?|add( an?)?) (gujarati|gujrati|hindi|english)"
+            r"( voice| language| mode)?( please| now)?[.!]?"
+            r"|(gujarati|gujrati|hindi|english) (me|mein|ma|maa) (bolo|bol|baat karo|vaat karo|jawab do)[.!]?"
+            r"|(ગુજરાતીમાં|હિંદીમાં) (બોલો|બોલ|વાત કરો)[.!]?"
+            r"|(गुजराती|हिंदी|हिन्दी|अंग्रेजी|इंग्लिश) में (बोलो|बात करो)[.!।]?",
+            re.I,
+        ),
+        _change_language,
     ),
     (
         re.compile(
