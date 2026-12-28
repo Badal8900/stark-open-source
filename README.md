@@ -35,6 +35,12 @@ for you, learns, and takes orders only from his owner.
 Keys, memory, the voiceprint and the owner key are kept in `~/.openjarvis`, never in this
 repository. Never commit them.
 
+## Copyright and licence
+
+Copyright 2026 [Badal](https://github.com/Badal8900), for Stark's own changes and additions.
+The parts taken from earlier projects stay the copyright of their authors, listed below.
+Everything is under the [Apache License 2.0](LICENSE).
+
 ## Credits
 
 Stark is a modified version of [Open Ultron](https://github.com/codeWithNitish01/OpenUltron),
