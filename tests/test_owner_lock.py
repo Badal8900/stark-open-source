@@ -1,0 +1,133 @@
+"""Owner lock: key lifecycle, the gate, and the HTTP switch."""
+
+from __future__ import annotations
+
+import pytest
+
+from ultron import owner_lock
+
+
+@pytest.fixture(autouse=True)
+def _tmp_key(tmp_path, monkeypatch):
+    monkeypatch.setattr(owner_lock, "KEY", tmp_path / "owner.key")
+    owner_lock.owner_ok.set(False)
+
+
+def test_enable_verify_disable():
+    assert not owner_lock.locked()
+    key = owner_lock.enable()
+    assert owner_lock.locked() and len(key) == 64
+    assert owner_lock.enable() == key  # idempotent: same key
+    assert owner_lock.verify(key)
+    assert not owner_lock.verify("wrong")
+    assert not owner_lock.verify(None)
+    owner_lock.disable()
+    assert not owner_lock.locked()
+    assert not owner_lock.verify(key)  # no key file -> nothing verifies
+
+
+def test_gate_only_bites_owner_tools_when_locked():
+    # Off: everything allowed.
+    assert owner_lock.allowed("self_dev")
+    assert owner_lock.allowed("get_weather")
+    owner_lock.enable()
+    # On: owner-only blocked until the key is proven; open tools untouched.
+    assert not owner_lock.allowed("self_dev")
+    assert not owner_lock.allowed("restart")
+    assert owner_lock.allowed("get_weather")
+    owner_lock.owner_ok.set(True)
+    assert owner_lock.allowed("self_dev")
+
+
+def test_routes_and_run_tool_gate(monkeypatch, tmp_path):
+    from fastapi.testclient import TestClient
+
+    from ultron.server import ultron_brain
+
+    monkeypatch.setattr(owner_lock, "KEY", tmp_path / "owner.key")
+    app = __import__("fastapi").FastAPI()
+    app.include_router(ultron_brain.ultron_router)
+    c = TestClient(app)
+    h = {"origin": "http://localhost:5173", "host": "localhost"}
+
+    assert c.get("/v1/ultron/owner", headers=h).json() == {"locked": False}
+    key = c.post("/v1/ultron/owner", headers=h).json()["key"]
+    assert c.get("/v1/ultron/owner", headers=h).json() == {"locked": True}
+
+    # Locked, no key header: self_dev is refused before it ever dispatches.
+    owner_lock.owner_ok.set(False)
+    out = ultron_brain._run_tool_raw("c", "self_dev", {"action": "list"})
+    assert "Owner lock is on" in out
+
+    # Nobody without the key can unlock him, fetch the key, or give him orders.
+    assert c.request("DELETE", "/v1/ultron/owner", headers=h).status_code == 403
+    assert c.post("/v1/ultron/owner", headers=h).status_code == 403
+    monkeypatch.setattr(
+        ultron_brain, "reply_events", lambda *a, **k: pytest.fail("obeyed a stranger")
+    )
+    ask = {"conversation_id": "x", "messages": [{"role": "user", "content": "hi"}]}
+    for path in ("/v1/ultron/reply", "/v1/ultron/reply/stream"):
+        assert owner_lock.REFUSAL in c.post(path, headers=h, json=ask).text
+    monkeypatch.setattr(ultron_brain, "reply_events", lambda *a, **k: iter(["Hello."]))
+    mine = {**h, "x-ultron-owner": key}
+    assert c.post("/v1/ultron/reply/stream", headers=mine, json=ask).text == "Hello."
+    assert c.post("/v1/ultron/owner", headers=mine).json()["key"] == key
+    c.request("DELETE", "/v1/ultron/owner", headers=mine)
+    assert c.get("/v1/ultron/owner", headers=h).json() == {"locked": False}
+    assert owner_lock.verify(key) is False
+
+
+def test_he_locks_himself_once_he_knows_the_owner():
+    assert not owner_lock.auto_enable(False)  # no voice learned: nobody to lock to
+    assert owner_lock.headers() == {}
+    assert owner_lock.auto_enable(True)
+    assert owner_lock.verify(owner_lock.headers()["X-Ultron-Owner"])
+    owner_lock.disable()  # the owner's choice stays
+    assert not owner_lock.auto_enable(True)
+    owner_lock.enable()
+    owner_lock.KEY.unlink()
+    assert owner_lock.auto_enable(True)
+
+
+def test_a_voice_he_cannot_judge_is_not_the_owner_while_locked(monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from ultron import voice_id
+    from ultron.server import ultron_brain
+
+    app = FastAPI()
+    app.include_router(ultron_brain.ultron_router)
+    c = TestClient(app)
+    h = {
+        "origin": "http://localhost:5173",
+        "host": "localhost",
+        "content-type": "application/octet-stream",
+    }
+
+    def check(score):
+        monkeypatch.setattr(voice_id, "score", lambda _clip: score)
+        url = "/v1/ultron/voice/check?rate=16000&conv=t"
+        return c.post(url, headers=h, content=b"\0\0" * 1600).json()["owner"]
+
+    monkeypatch.setattr(voice_id, "active", lambda: True)
+    assert check(None) and check(0.9) and not check(0.0)
+    owner_lock.enable()
+    assert not check(None) and check(0.9) and not check(0.0)
+    monkeypatch.setattr(voice_id, "active", lambda: False)
+    assert not check(0.9)  # locked, but no voice to compare with
+
+
+def test_the_built_in_brain_gets_new_tools_only_when_asked_for():
+    from ultron.server import ultron_brain as b
+
+    def names(said):
+        return {
+            t["function"]["name"]
+            for t in b._local_tools([{"role": "user", "content": said}])
+        }
+
+    assert "run_command" in names("Install VLC") and "run_command" not in names("hi")
+    assert "create_automation" in names("every day at 9 open Chrome")
+    assert "write_file" in names("make a shopping list")
+    assert "//localhost" not in b.LOCAL_URL
