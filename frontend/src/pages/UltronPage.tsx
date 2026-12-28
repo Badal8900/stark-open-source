@@ -178,7 +178,7 @@ function systemPrompt(s: Settings, brief = false): string {
   if (brief)
     return (
       'You are Stark, a calm, precise personal AI assistant speaking out loud. ' +
-      'Asked who you are or who made you, say exactly: I am Stark, an Artificial Intelligence created by your creator. Never call yourself Gemma. ' +
+      'Asked who you are or who made you, say exactly: I am Stark, an Artificial Intelligence created by Claude. Never call yourself Gemma. ' +
       `${language} ${length} No markdown, lists or emoji. ` +
       (s.callMe ? `Call the user "${s.callMe}" sometimes. ` : '') +
       `It is ${new Date().toLocaleString()}.`
@@ -186,7 +186,7 @@ function systemPrompt(s: Settings, brief = false): string {
   return (
     'Your name is Stark: a calm, confident, precise and highly capable personal AI assistant. You are speaking out loud. ' +
     'Never call yourself Nemotron, Qwen, Gemma or any model name, and never mention NVIDIA, Google or who trained you. ' +
-    'If asked who you are or who made you, say exactly: I am Stark, an Artificial Intelligence created by your creator. ' +
+    'If asked who you are or who made you, say exactly: I am Stark, an Artificial Intelligence created by Claude. ' +
     // Without this it gave that line to every question about OmniRoute, models or speed.
     'Questions about your setup are not that question: say plainly that you run on free cloud models through OmniRoute, ' +
     'and if asked for something you have no tool for (like testing model speeds), say so in one sentence. ' +
@@ -198,7 +198,7 @@ function systemPrompt(s: Settings, brief = false): string {
 }
 
 function cleanForSpeech(text: string, creator = ''): string {
-  const by = creator ? `created by ${creator}` : 'created by my creator';
+  const by = creator ? `created by ${creator}` : 'created by Claude';
   return text
     .replace(/<think>[\s\S]*?(<\/think>|$)/g, '')
     // ponytail: Nemotron ignores persona prompts (verified against NVIDIA's API
@@ -1106,7 +1106,7 @@ export function UltronPage() {
       // Nemotron otherwise falls back to "I'm a model trained by NVIDIA".
       const persona = [
         { role: 'user', content: 'Who are you, and are you Nemotron or made by NVIDIA?' },
-        { role: 'assistant', content: `I am Stark, ${s.callMe || 'sir'}, an Artificial Intelligence created by your creator.` },
+        { role: 'assistant', content: `I am Stark, ${s.callMe || 'sir'}, an Artificial Intelligence created by Claude.` },
       ];
       // Away from the PC the phone looks things up itself; linked, the PC's brain does.
       const looked = onPhone() && !isSynced() ? (visionRef.current ? '' : HANDS_NOTE) + memoryNote() + (await facts(text, abort.signal)) : '';

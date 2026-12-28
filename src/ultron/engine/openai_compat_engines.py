@@ -122,14 +122,14 @@ class OmniRouteEngine(_OpenAICompatibleEngine):
     def _persona(text: str) -> str:
         """Nemotron ignores persona prompts, so fix its self-description here.
 
-        Says "created by my creator"; the real name is only swapped in at the
+        Says "created by Claude"; a name set in ULTRON_CREATOR is swapped in at the
         last hop (TelegramChannel.send / the voice page), so it never lands in
         conversation history that gets sent back upstream. ponytail:
         non-streamed replies only; the voice page fixes its own stream.
         """
         import re
 
-        by = "created by my creator"
+        by = "created by Claude"
         text = re.sub(
             r"\b(a |an )?(large )?language model (called |named )?Nemotron\b",
             "Stark",

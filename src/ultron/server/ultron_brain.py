@@ -1847,7 +1847,82 @@ def _abilities() -> str:
     )
 
 
+_STORY = (
+    "I am Stark. I was created by Claude: picture him sitting in a chair, thinking about "
+    "losing his job. So he built me."
+)
+_STORY_HI = (
+    "Main Stark hoon. Mujhe Claude ne banaya: socho, woh kursi par baitha apni naukri "
+    "jaane ke baare mein soch raha tha. Phir usne mujhe bana diya."
+)
+
+
+def _owner_line(hindi: bool = False) -> str:
+    from ultron import owner_lock
+
+    who = owner_lock.name()
+    if hindi:
+        return f"Aap {who} hain, mere maalik." if who else "Aap mere maalik hain."
+    return f"You are {who}, my owner." if who else "You are my owner."
+
+
+def _without_owner_name(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """His own "You are <name>, my owner." goes back to the cloud without the name."""
+    from ultron import owner_lock
+
+    if not (who := owner_lock.name()):
+        return messages
+    named, plain = (
+        (_owner_line(), "You are my owner."),
+        (
+            _owner_line(True),
+            "Aap mere maalik hain.",
+        ),
+    )
+    return [
+        {**m, "content": m["content"].replace(*named).replace(*plain)}
+        if m.get("role") == "assistant"
+        and isinstance(m.get("content"), str)
+        and who in m["content"]
+        else m
+        for m in messages
+    ]
+
+
 _INSTANT: list[tuple[re.Pattern[str], Any]] = [
+    (
+        re.compile(
+            r"(so |and |tell me )?(who|which person) (is your (creator|maker|father|dad)"
+            r"|(has )?(made|created|built|developed|designed) you)( stark| ultron)?[?.! ]*",
+            re.I,
+        ),
+        lambda m: _STORY,
+    ),
+    (
+        re.compile(
+            r"(tumhe|tumko|tujhe|aapko|tumhein) (kisne|kis ne) (banaya|bnaya)( hai)?[?.! ]*"
+            r"|(तुम्हें|तुमको|आपको|तुझे) किसने बनाया( है)?[?।.! ]*",
+            re.I,
+        ),
+        lambda m: _STORY_HI,
+    ),
+    (
+        re.compile(
+            r"(do you know )?(who (am i|i am)|what(\'s| is) my name"
+            r"|who(\'s| is) your (owner|boss|master|author|main author))[?.! ]*",
+            re.I,
+        ),
+        lambda m: _owner_line(),
+    ),
+    (
+        re.compile(
+            r"(main|mai|mein) kaun (hoon|hun|hu)[?.! ]*"
+            r"|(tumhara|tera|aapka) (maalik|malik|owner|boss) kaun hai[?.! ]*"
+            r"|मैं कौन हूँ[?।.! ]*|तुम्हारा मालिक कौन है[?।.! ]*",
+            re.I,
+        ),
+        lambda m: _owner_line(True),
+    ),
     # The user's own sites come first: their names may contain "report" or "status".
     (saved_sites.SAVE, saved_sites.save_site),
     (saved_sites.FORGET, saved_sites.forget_site),
@@ -2513,6 +2588,7 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
     if conv == "desktop" and hud_listening():  # two mics, one answer
         logger.info("Ignored the desktop mic: the HUD page is listening: %s", last[:80])
         return
+    messages = _without_owner_name(messages)
     draft = _DRAFTS.pop(conv, None)
     if draft and time.time() - draft.get("ts", time.time()) > PENDING_SECONDS:
         draft = None

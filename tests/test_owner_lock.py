@@ -131,3 +131,18 @@ def test_the_built_in_brain_gets_new_tools_only_when_asked_for():
     assert "create_automation" in names("every day at 9 open Chrome")
     assert "write_file" in names("make a shopping list")
     assert "//localhost" not in b.LOCAL_URL
+
+
+def test_he_knows_who_made_him_and_who_owns_him():
+    from ultron.server import ultron_brain as b
+
+    for said in ("Who created you?", "who made you", "Tumhe kisne banaya?"):
+        assert "Claude" in b._instant("t", said), said
+    assert b._instant("t", "Who is your owner?") == "You are my owner."
+    owner_lock.KEY.with_name("owner.name").write_text("Asha", encoding="utf-8")
+    assert b._instant("t", "who am I?") == "You are Asha, my owner."
+    assert "Asha" in b._instant("t", "main kaun hoon")
+    assert b._instant("t", "who made you angry at the office") is None
+    # The name is said here, on this PC, and doesn't travel to the cloud with the talk.
+    said = [{"role": "assistant", "content": "You are Asha, my owner."}]
+    assert b._without_owner_name(said)[0]["content"] == "You are my owner."

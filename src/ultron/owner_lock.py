@@ -73,6 +73,14 @@ def disable() -> None:
     _off().touch()
 
 
+def name() -> str:
+    """The owner's name, kept only on this PC (~/.openjarvis/owner.name)."""
+    try:
+        return KEY.with_name("owner.name").read_text(encoding="utf-8").strip()[:40]
+    except OSError:
+        return ""
+
+
 def verify(token: str | None) -> bool:
     if not token or not KEY.exists():
         return False
