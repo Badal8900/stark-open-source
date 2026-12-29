@@ -210,7 +210,7 @@ export function drawSphere(g: CanvasRenderingContext2D, mesh: Mesh, c: number, R
     if (fl < 0.02) continue;
     const glow = g.createRadialGradient(proj[i * 3], proj[i * 3 + 1], 0, proj[i * 3], proj[i * 3 + 1], lw * 9 * fl);
     glow.addColorStop(0, '#ffffff');
-    glow.addColorStop(0.3, '#9d4dff');
+    glow.addColorStop(0.3, '#ff9a3c');
     glow.addColorStop(1, `${col}00`);
     g.globalAlpha = fl;
     g.fillStyle = glow;

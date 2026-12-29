@@ -46,5 +46,5 @@ export function backoff(r: Refusal | null): number {
 export const BANNER = {
   title: 'Stark’s server isn’t answering.',
   hint: 'Check the tray icon, or run',
-  command: 'ultron doctor',
+  command: 'stark doctor',
 };

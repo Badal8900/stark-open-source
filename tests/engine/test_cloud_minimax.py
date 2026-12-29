@@ -7,18 +7,18 @@ from unittest import mock
 
 import pytest
 
-from tests.engine.conftest import CLOUD_KEY_ENV_VARS
-from ultron.core.registry import EngineRegistry
-from ultron.core.types import Message, Role
-from ultron.engine._base import EngineConnectionError
-from ultron.engine.cloud import (
+from stark.core.registry import EngineRegistry
+from stark.core.types import Message, Role
+from stark.engine._base import EngineConnectionError
+from stark.engine.cloud import (
     _MINIMAX_MODELS,
     PRICING,
     CloudEngine,
     _is_minimax_model,
     estimate_cost,
 )
-from ultron.intelligence.model_catalog import BUILTIN_MODELS
+from stark.intelligence.model_catalog import BUILTIN_MODELS
+from tests.engine.conftest import CLOUD_KEY_ENV_VARS
 
 
 def _make_cloud_engine(monkeypatch: pytest.MonkeyPatch) -> CloudEngine:

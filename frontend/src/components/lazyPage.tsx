@@ -1,7 +1,7 @@
 import { useEffect, useState, type ComponentType } from 'react';
 import { useLocation } from 'react-router';
 
-const RELOADED = 'ultron-reloaded';
+const RELOADED = 'stark-reloaded';
 
 /** After an update, an open window asks for a page file that is gone: load the new version.
  *  Only if the server answers, or the whole window would be lost. And once per 10 s, so a file

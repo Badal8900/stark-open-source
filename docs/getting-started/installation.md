@@ -1,13 +1,13 @@
 ---
 title: Installation
-description: Get Ultron running — browser app, desktop app, CLI, or Python SDK
+description: Get Stark running — browser app, desktop app, CLI, or Python SDK
 search:
   boost: 3
 ---
 
 # Installation
 
-Ultron runs entirely on your hardware. Choose the interface that fits your workflow.
+Stark runs entirely on your hardware. Choose the interface that fits your workflow.
 
 !!! tip "PC Voice Assistant & Agent-Driven Setup"
     For an official non-interactive setup path for the PC voice assistant, HUD, and local/OmniRoute inference, see [PC Voice Assistant & Agent Setup](voice-assistant.md).
@@ -22,8 +22,8 @@ your machine and the frontend connects via `localhost`.
 ### One-command setup
 
 ```bash
-git clone https://github.com/codeWithNitish01/OpenUltron.git
-cd OpenUltron
+git clone https://github.com/Badal8900/stark-open-source.git
+cd stark-open-source
 ./scripts/quickstart.sh
 ```
 
@@ -42,10 +42,10 @@ If you prefer to run each step yourself:
 === "Step 1: Clone and install"
 
     ```bash
-    git clone https://github.com/codeWithNitish01/OpenUltron.git
-    cd OpenUltron
+    git clone https://github.com/Badal8900/stark-open-source.git
+    cd stark-open-source
     uv sync --extra desktop
-    uv run maturin develop -m rust/crates/ultron-python/Cargo.toml
+    uv run maturin develop -m rust/crates/stark-python/Cargo.toml
     cd frontend && npx -y npm@11.19.0 install && cd ..
     ```
 
@@ -64,7 +64,7 @@ If you prefer to run each step yourself:
 === "Step 3: Start backend"
 
     ```bash
-    uv run ultron serve --port 8000
+    uv run stark serve --port 8000
     ```
 
 === "Step 4: Start frontend"
@@ -80,7 +80,7 @@ Then open [http://localhost:5173](http://localhost:5173).
 
 ## Desktop App
 
-The desktop app is a native window for the Ultron chat UI. All inference and backend
+The desktop app is a native window for the Stark chat UI. All inference and backend
 processing happens on your local machine — the app connects to the backend you start locally.
 
 ### Setup
@@ -88,8 +88,8 @@ processing happens on your local machine — the app connects to the backend you
 **Step 1.** Start the backend (same as Browser App):
 
 ```bash
-git clone https://github.com/codeWithNitish01/OpenUltron.git
-cd OpenUltron
+git clone https://github.com/Badal8900/stark-open-source.git
+cd stark-open-source
 ./scripts/quickstart.sh
 ```
 
@@ -97,30 +97,30 @@ cd OpenUltron
 
 | Platform | Download |
 |----------|----------|
-| macOS (Universal) | [:material-download: **Ultron.dmg**](https://github.com/codeWithNitish01/OpenUltron/releases/latest/download/Ultron_universal.dmg) |
-| Windows (x64) | [:material-download: **Ultron-setup.exe**](https://github.com/codeWithNitish01/OpenUltron/releases/latest/download/Ultron_x64-setup.exe) |
-| Windows (ARM64) | [:material-download: **Ultron-arm64-setup.exe**](https://github.com/codeWithNitish01/OpenUltron/releases/latest/download/Ultron_arm64-setup.exe) |
-| Linux (DEB) | [:material-download: **Ultron.deb**](https://github.com/codeWithNitish01/OpenUltron/releases/latest/download/Ultron_amd64.deb) |
-| Linux (RPM) | [:material-download: **Ultron.rpm**](https://github.com/codeWithNitish01/OpenUltron/releases/latest/download/Ultron_x86_64.rpm) |
-| Linux (AppImage) | [:material-download: **Ultron.AppImage**](https://github.com/codeWithNitish01/OpenUltron/releases/latest/download/Ultron_amd64.AppImage) |
+| macOS (Universal) | [:material-download: **Stark.dmg**](https://github.com/Badal8900/stark-open-source/releases/latest/download/Stark_universal.dmg) |
+| Windows (x64) | [:material-download: **Stark-setup.exe**](https://github.com/Badal8900/stark-open-source/releases/latest/download/Stark_x64-setup.exe) |
+| Windows (ARM64) | [:material-download: **Stark-arm64-setup.exe**](https://github.com/Badal8900/stark-open-source/releases/latest/download/Stark_arm64-setup.exe) |
+| Linux (DEB) | [:material-download: **Stark.deb**](https://github.com/Badal8900/stark-open-source/releases/latest/download/Stark_amd64.deb) |
+| Linux (RPM) | [:material-download: **Stark.rpm**](https://github.com/Badal8900/stark-open-source/releases/latest/download/Stark_x86_64.rpm) |
+| Linux (AppImage) | [:material-download: **Stark.AppImage**](https://github.com/Badal8900/stark-open-source/releases/latest/download/Stark_amd64.AppImage) |
 
 The app connects to `http://localhost:8000` automatically.
 
 !!! warning "macOS: \"app is damaged\""
     If macOS says the app is damaged, clear the Gatekeeper quarantine flag:
     ```bash
-    xattr -cr /Applications/Ultron.app
+    xattr -cr /Applications/Stark.app
     ```
     This is normal for open-source apps distributed outside the App Store.
 
 !!! tip "All releases"
-    Browse all versions on the [GitHub Releases](https://github.com/codeWithNitish01/OpenUltron/releases) page.
+    Browse all versions on the [GitHub Releases](https://github.com/Badal8900/stark-open-source/releases) page.
 
 ### Build from source
 
 ```bash
-git clone https://github.com/codeWithNitish01/OpenUltron.git
-cd OpenUltron/frontend
+git clone https://github.com/Badal8900/stark-open-source.git
+cd stark-open-source/frontend
 npx -y npm@11.19.0 install
 npm run tauri build
 ```
@@ -131,16 +131,16 @@ The built installer will be in `frontend/src-tauri/target/release/bundle/`.
 
 ## CLI
 
-The command-line interface is the fastest way to interact with Ultron
+The command-line interface is the fastest way to interact with Stark
 programmatically. Every feature is accessible from the terminal.
 
 ### Install
 
 ```bash
-git clone https://github.com/codeWithNitish01/OpenUltron.git
-cd OpenUltron
+git clone https://github.com/Badal8900/stark-open-source.git
+cd stark-open-source
 uv sync
-uv run maturin develop -m rust/crates/ultron-python/Cargo.toml
+uv run maturin develop -m rust/crates/stark-python/Cargo.toml
 ```
 
 Requires [Rust](https://rustup.rs/). Use a supported Python 3.11–3.13 interpreter for the native extension.
@@ -148,24 +148,24 @@ Requires [Rust](https://rustup.rs/). Use a supported Python 3.11–3.13 interpre
 ### Verify
 
 ```bash
-ultron --version
-# ultron, version 0.1.0
+stark --version
+# stark, version 0.1.0
 ```
 
 ### First commands
 
 ```bash
-ultron ask "What is the capital of France?"
+stark ask "What is the capital of France?"
 
-ultron ask --agent orchestrator --tools calculator "What is 137 * 42?"
+stark ask --agent orchestrator --tools calculator "What is 137 * 42?"
 
-ultron serve --port 8000
+stark serve --port 8000
 
-ultron doctor
+stark doctor
 
-ultron model list
+stark model list
 
-ultron chat
+stark chat
 ```
 
 !!! info "Inference backend required"
@@ -176,15 +176,15 @@ ultron chat
 
 ## Python SDK
 
-For programmatic access, the `Ultron` class provides a high-level sync API.
+For programmatic access, the `Stark` class provides a high-level sync API.
 
 ### Install
 
 ```bash
-git clone https://github.com/codeWithNitish01/OpenUltron.git
-cd OpenUltron
+git clone https://github.com/Badal8900/stark-open-source.git
+cd stark-open-source
 uv sync
-uv run maturin develop -m rust/crates/ultron-python/Cargo.toml
+uv run maturin develop -m rust/crates/stark-python/Cargo.toml
 ```
 
 Requires [Rust](https://rustup.rs/). Use a supported Python 3.11–3.13 interpreter for the native extension.
@@ -192,9 +192,9 @@ Requires [Rust](https://rustup.rs/). Use a supported Python 3.11–3.13 interpre
 ### Quick example
 
 ```python
-from ultron import Ultron
+from stark import Stark
 
-j = Ultron()
+j = Stark()
 print(j.ask("Explain quicksort in two sentences."))
 j.close()
 ```
@@ -217,7 +217,7 @@ print(result["turns"])         # number of agent turns
 For full control, use the `SystemBuilder`:
 
 ```python
-from ultron import SystemBuilder
+from stark import SystemBuilder
 
 system = (
     SystemBuilder()
@@ -240,20 +240,20 @@ See the [Python SDK guide](../user-guide/python-sdk.md) for the full API referen
 
 ## Hardware
 
-Ultron has no special hardware requirements of its own — the CLI, server, and
+Stark has no special hardware requirements of its own — the CLI, server, and
 SDK run anywhere the software [Requirements](#requirements) below are met.
-`ultron init` detects your CPU, RAM, and GPU, then recommends an inference engine
+`stark init` detects your CPU, RAM, and GPU, then recommends an inference engine
 and local model for the generated config. You can choose a different engine during
 setup.
 
 ```bash
-ultron init          # detect hardware, write a matching config
+stark init          # detect hardware, write a matching config
 ```
 
 ### Recommended configurations
 
 These are the Qwen3.5 recommendations for `llamacpp`, `mlx`, `ollama`, `vllm`, and
-`sglang`. `ultron init` can offer an already-running engine first, and your engine
+`sglang`. `stark init` can offer an already-running engine first, and your engine
 choice can change the model. The bands use whole-number GB values and assume one
 GPU; the formulas below determine the exact result.
 
@@ -270,7 +270,7 @@ detection reports unified system memory as GPU memory.
 
 ### How the model is chosen
 
-`ultron init` first computes usable memory:
+`stark init` first computes usable memory:
 
 | Detected | Usable memory |
 |----------|---------------|
@@ -304,12 +304,12 @@ The detected GPU vendor and reported name select the engine:
 | AMD name containing MI300, MI325, MI350, or MI355 | `vllm` |
 | Other AMD (including Radeon) | `lemonade` |
 
-When `lemonade` is selected and usable memory is positive, `ultron init` instead
+When `lemonade` is selected and usable memory is positive, `stark init` instead
 recommends `Qwen3.6-35B-A3B-GGUF`. The Qwen3.5 tier and download tables above do
 not apply to that default.
 
 See [Setting Up an Inference Backend](#setting-up-an-inference-backend) for
-installing the engine `ultron init` picks.
+installing the engine `stark init` picks.
 
 ### Minimum
 
@@ -320,7 +320,7 @@ Memory is the real floor. With 4 GB of RAM or less and no GPU, usable memory
 is zero or less and no local model is recommended.
 
 !!! tip "Low-memory and headless machines"
-    You do not need a local model at all. Point Ultron at a hosted API with the
+    You do not need a local model at all. Point Stark at a hosted API with the
     [cloud quick-path](install.md#cloud-quick-path) and the hardware tiers above
     stop applying.
 
@@ -333,8 +333,8 @@ environment and whichever inference engine you install.
 !!! note "Overriding the detected defaults"
     These are defaults, not limits. The generated config records what was detected
     in a comment at the top of the file, and `default_model` under `[intelligence]`
-    in `~/.openjarvis/config.toml` can be set to anything larger or smaller — see
-    the [Configuration guide](configuration.md). Re-run `ultron init --force` to
+    in `~/.stark/config.toml` can be set to anything larger or smaller — see
+    the [Configuration guide](configuration.md). Re-run `stark init --force` to
     re-detect and overwrite an existing config.
 
 ---
@@ -356,7 +356,7 @@ environment and whichever inference engine you install.
 
 ## Optional Extras
 
-Ultron uses optional extras to keep the base installation lightweight.
+Stark uses optional extras to keep the base installation lightweight.
 
 ### Inference Backends
 
@@ -366,7 +366,7 @@ Ultron uses optional extras to keep the base installation lightweight.
 | `inference-google` | `uv sync --extra inference-google` | Google Gemini API |
 
 !!! note "Ollama, vLLM, and llama.cpp are HTTP-based"
-    These engines have no additional Python dependencies — Ultron communicates over HTTP. You still need the engine software running on your machine.
+    These engines have no additional Python dependencies — Stark communicates over HTTP. You still need the engine software running on your machine.
 
 ### Memory Backends
 
@@ -384,7 +384,7 @@ Ultron uses optional extras to keep the base installation lightweight.
 | Extra | Install Command | Description |
 |-------|----------------|-------------|
 | `desktop` | `uv sync --extra desktop` | Desktop/API server plus local speech input |
-| `server` | `uv sync --extra server` | OpenAI-compatible API server (`ultron serve`) |
+| `server` | `uv sync --extra server` | OpenAI-compatible API server (`stark serve`) |
 | `dev` | `uv sync --extra dev` | Development and testing tools |
 | `docs` | `uv sync --extra docs` | Documentation build tools |
 
@@ -396,7 +396,7 @@ uv sync --extra desktop --extra memory-faiss --extra inference-cloud
 
 ## Setting Up an Inference Backend
 
-Ultron requires at least one inference backend. Choose the one that matches your hardware.
+Stark requires at least one inference backend. Choose the one that matches your hardware.
 
 ### Ollama (Recommended)
 
@@ -410,7 +410,7 @@ The easiest way to get started. Handles model downloading and serving automatica
     ollama pull qwen3:0.6b
     ```
 
-3. Verify: `ultron model list`
+3. Verify: `stark model list`
 
 !!! tip "Best for: Apple Silicon Macs, consumer NVIDIA GPUs, CPU-only systems"
 

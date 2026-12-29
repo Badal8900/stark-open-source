@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { finishedPauseMs, firstClause, onlyEnglish, oneAtATime, ringSlice, soundsFinished, sttLanguage, toWav16k, type Ring } from './utterance';
+import { finishedPauseMs, firstClause, onlyEnglish, oneAtATime, ringSlice, soundsFinished, speechStart, sttLanguage, toWav16k, type Ring } from './utterance';
 
 const ring = (size: number, written: number): Ring => {
   const r: Ring = { buf: new Float32Array(size), pos: written, rate: 16000, stop: () => undefined };
@@ -83,4 +83,31 @@ it('never runs two drafts at once', async () => {
   finish.second(true);
   expect(await second).toBe('second');
   await vi.waitFor(() => expect(drafts.busy()).toBe(false));
+});
+
+describe('speechStart', () => {
+  const rate = 16000;
+  // seconds of [voice, seconds] or quiet, one after the other
+  const mic = (...parts: Array<[boolean, number]>): Ring => {
+    const r: Ring = { buf: new Float32Array(rate * 22), pos: 0, rate, stop: () => undefined };
+    for (const [voice, s] of parts)
+      for (let i = 0; i < s * rate; i++, r.pos++) r.buf[r.pos % r.buf.length] = voice ? 0.3 * Math.sin(i / 8) : 0.002 * Math.sin(i / 5);
+    return r;
+  };
+
+  it('finds a short command whose words arrive late, not just the last second', () => {
+    // "Open the visual code": 1.3 s of voice, recognised 1.5 s after it ended
+    const at = speechStart(mic([false, 5], [true, 1.3], [false, 1.5]), 0) / rate;
+    expect(at).toBeGreaterThan(4.7);
+    expect(at).toBeLessThanOrEqual(5);
+  });
+  it('keeps words around a small pause, and leaves out talk from long before', () => {
+    const at = speechStart(mic([true, 1], [false, 2], [true, 0.5], [false, 0.3], [true, 0.8], [false, 1]), 0) / rate;
+    expect(at).toBeGreaterThan(2.7);
+    expect(at).toBeLessThanOrEqual(3);
+  });
+  it('never reaches back past the sentence before', () => {
+    expect(speechStart(mic([true, 3]), 2 * rate)).toBe(2 * rate);
+  });
+  it('copes with an empty microphone', () => expect(speechStart(mic(), 0)).toBe(0));
 });

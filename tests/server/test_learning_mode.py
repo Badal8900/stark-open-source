@@ -1,22 +1,22 @@
-"""Ultron learns from the user's talks and, when asked, from the web."""
+"""Stark learns from the user's talks and, when asked, from the web."""
 
 import json
 
 import pytest
 
-from ultron import owner_lock
-from ultron.server import assistant_tools, ultron_safety
-from ultron.server import learning_mode as lm
-from ultron.server import ultron_brain as b
+from stark import owner_lock
+from stark.server import assistant_tools, stark_safety
+from stark.server import learning_mode as lm
+from stark.server import stark_brain as b
 
 
 @pytest.fixture(autouse=True)
 def _own_memory(tmp_path, monkeypatch):
-    monkeypatch.setattr(ultron_safety, "DB_PATH", tmp_path / "ultron.db")
+    monkeypatch.setattr(stark_safety, "DB_PATH", tmp_path / "stark.db")
     monkeypatch.setattr(lm, "_off_file", lambda: tmp_path / "off")
     monkeypatch.setattr(owner_lock, "KEY", tmp_path / "owner")
     monkeypatch.setattr(b, "private_mode", lambda: False)
-    monkeypatch.setenv("ULTRON_LEARNING", "1")
+    monkeypatch.setenv("STARK_LEARNING", "1")
     monkeypatch.setattr(lm, "QUIET_S", 9999)
     lm._heard.clear()
     yield
@@ -154,7 +154,7 @@ def test_only_the_user_can_send_it_to_study(monkeypatch):
 @pytest.mark.parametrize(
     "said, topic, daily",
     [
-        ("Ultron, learn about solar pumps", "solar pumps", False),
+        ("Stark, learn about solar pumps", "solar pumps", False),
         ("learn about gold price every day", "gold price", True),
         ("Study Laravel queues from the internet.", "Laravel queues", False),
         ("research how to export mangoes", "how to export mangoes", False),

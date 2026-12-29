@@ -16,6 +16,29 @@ export function ringSlice(ring: Ring, from: number, to = ring.pos): Float32Array
   return out;
 }
 
+/** Where the sentence that was just recognised began. The browser's recognizer answers up
+ *  to a few seconds after the words, so look back from now for the voice itself: the last
+ *  loud stretch, across pauses shorter than 0.7 s. Never before `earliest`. */
+export function speechStart(ring: Ring, earliest: number): number {
+  const from = Math.max(0, Math.floor(earliest), ring.pos - ring.rate * 6);
+  const clip = ringSlice(ring, from);
+  const frame = Math.max(1, Math.round(ring.rate / 50)); // 20 ms
+  const level: number[] = [];
+  for (let i = 0; i + frame <= clip.length; i += frame) {
+    let sum = 0;
+    for (let j = i; j < i + frame; j++) sum += clip[j] ** 2;
+    level.push(Math.sqrt(sum / frame));
+  }
+  const loud = 0.15 * level.reduce((a, b) => Math.max(a, b), 0);
+  let start = level.length - 1;
+  while (start > 0 && level[start] <= loud) start--;
+  for (let i = start, quiet = 0; i >= 0 && quiet < 35; i--) {
+    if (level[i] > loud) [start, quiet] = [i, 0];
+    else quiet++;
+  }
+  return Math.max(from, from + Math.max(0, start) * frame - Math.round(ring.rate * 0.2));
+}
+
 const toInt16 = (v: number) => Math.max(-1, Math.min(1, v)) * 32767;
 
 /** 16 kHz mono WAV (what Whisper works in): a third of the upload of a 48 kHz one. */

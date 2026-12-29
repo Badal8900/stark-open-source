@@ -41,7 +41,7 @@ it('hands the task to the phone, and STOP too', async () => {
   const said = runTask({ do: 'replay', name: 'send my report' }, [], stop.signal);
   stop.abort();
   expect(await said).toBe('Done: send my report.');
-  expect(native.calls).toEqual([['plugin:ultronpilot|replay', { name: 'send my report' }], ['plugin:ultronpilot|halt', undefined]]);
+  expect(native.calls).toEqual([['plugin:starkpilot|replay', { name: 'send my report' }], ['plugin:starkpilot|halt', undefined]]);
   native.fail = 'off';
   expect(await runTask({ do: 'replay', name: 'x' }, [], new AbortController().signal)).toContain('switched off');
 });

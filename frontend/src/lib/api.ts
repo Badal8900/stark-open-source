@@ -42,7 +42,7 @@ export async function saveCloudKey(keyName: string, keyValue: string): Promise<v
 
 // Cached API base URL fetched from the Tauri backend at startup.
 // This avoids hardcoding the port — the Rust backend is the single
-// source of truth for ULTRON_PORT.
+// source of truth for STARK_PORT.
 let _tauriApiBase: string | null = null;
 
 /** Pre-fetch the API base URL from the Tauri backend (call once at init). */
@@ -60,7 +60,7 @@ const DESKTOP_API_FALLBACK = 'http://127.0.0.1:8000';
 
 const getSettingsApiUrl = (): string => {
   try {
-    const raw = localStorage.getItem('openjarvis-settings');
+    const raw = localStorage.getItem('stark-settings');
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed.apiUrl) return parsed.apiUrl.replace(/\/+$/, '');
@@ -77,21 +77,21 @@ export const getBase = (): string => {
   return '';
 };
 
-// Resolve the local server API key (OPENJARVIS_API_KEY). When `ultron serve`
+// Resolve the local server API key (STARK_API_KEY). When `stark serve`
 // is started with a key, AuthMiddleware 401s every /v1 and /api request that
 // lacks a Bearer token — so the frontend must send it (#266). Sourced from the
 // same settings blob as the API URL, with an optional build-time env override.
 // Returns '' when unset, so a keyless local server keeps working unchanged.
 export const getApiKey = (): string => {
   try {
-    const raw = localStorage.getItem('openjarvis-settings');
+    const raw = localStorage.getItem('stark-settings');
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed.apiKey) return String(parsed.apiKey);
     }
   } catch {}
-  if (import.meta.env.VITE_OPENJARVIS_API_KEY) {
-    return import.meta.env.VITE_OPENJARVIS_API_KEY as string;
+  if (import.meta.env.VITE_STARK_API_KEY) {
+    return import.meta.env.VITE_STARK_API_KEY as string;
   }
   return '';
 };
@@ -108,11 +108,11 @@ export const authHeaders = (
     : { ...extra };
   // Owner lock: prove this window is the owner's so owner-only actions run.
   const owner =
-    typeof localStorage !== 'undefined' ? localStorage.getItem('ultron.owner') : '';
-  if (owner) h['X-Ultron-Owner'] = owner;
+    typeof localStorage !== 'undefined' ? localStorage.getItem('stark.owner') : '';
+  if (owner) h['X-Stark-Owner'] = owner;
   // Phone link (Android app only): lets the paired phone reach the PC (lib/phone.ts).
   const phone = getPhonePairKey();
-  if (phone) h['X-Ultron-Phone'] = phone;
+  if (phone) h['X-Stark-Phone'] = phone;
   return h;
 };
 
@@ -287,9 +287,9 @@ export async function fetchServerInfo(): Promise<ServerInfo> {
 }
 
 /** The active brain + local model wiring, for an error report's Diagnostics section. */
-export async function fetchUltronDiagnostics(): Promise<Record<string, unknown> | null> {
+export async function fetchStarkDiagnostics(): Promise<Record<string, unknown> | null> {
   try {
-    const res = await apiFetch('/v1/ultron/diagnostics');
+    const res = await apiFetch('/v1/stark/diagnostics');
     if (!res.ok) return null;
     const data: unknown = await res.json();
     return data && typeof data === 'object' ? (data as Record<string, unknown>) : null;
@@ -1064,7 +1064,7 @@ export interface MemoryStats {
 
 export interface MemoryConfig {
   backend: string;
-  // Set by the server when the native `openjarvis_rust` extension is missing,
+  // Set by the server when the native `stark_rust` extension is missing,
   // so the UI can show the real cause instead of a healthy-looking config.
   available?: boolean;
   detail?: string | null;
@@ -1076,7 +1076,7 @@ export interface MemoryConfig {
 
 /**
  * Extract the server's `detail` message from a failed JSON response so the UI
- * surfaces the real cause (e.g. "openjarvis_rust extension is not installed")
+ * surfaces the real cause (e.g. "stark_rust extension is not installed")
  * instead of a blanket fallback string (#502).
  */
 async function memoryErrorDetail(res: Response, fallback: string): Promise<string> {

@@ -1,0 +1,32 @@
+[package]
+name = "stark-python"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "stark_rust"
+crate-type = ["cdylib"]
+
+[dependencies]
+stark-core = { path = "../stark-core" }
+stark-engine = { path = "../stark-engine" }
+stark-security = { path = "../stark-security" }
+stark-tools = { path = "../stark-tools" }
+stark-agents = { path = "../stark-agents" }
+stark-traces = { path = "../stark-traces" }
+stark-telemetry = { path = "../stark-telemetry" }
+stark-learning = { path = "../stark-learning" }
+stark-mcp = { path = "../stark-mcp" }
+stark-sessions = { path = "../stark-sessions" }
+stark-workflow = { path = "../stark-workflow" }
+stark-skills = { path = "../stark-skills" }
+stark-recipes = { path = "../stark-recipes" }
+stark-templates = { path = "../stark-templates" }
+stark-a2a = { path = "../stark-a2a" }
+stark-scheduler = { path = "../stark-scheduler" }
+pyo3 = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+once_cell = { workspace = true }
+parking_lot = { workspace = true }

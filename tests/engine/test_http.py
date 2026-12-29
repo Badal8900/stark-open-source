@@ -9,13 +9,13 @@ from unittest.mock import patch
 import httpx
 import pytest
 
-from ultron.core.config import UltronConfig
-from ultron.core.registry import EngineRegistry
-from ultron.engine import _http
-from ultron.engine._discovery import get_engine
-from ultron.engine.nim import NIMEngine
-from ultron.engine.ollama import OllamaEngine
-from ultron.engine.openai_compat_engines import VLLMEngine
+from stark.core.config import StarkConfig
+from stark.core.registry import EngineRegistry
+from stark.engine import _http
+from stark.engine._discovery import get_engine
+from stark.engine.nim import NIMEngine
+from stark.engine.ollama import OllamaEngine
+from stark.engine.openai_compat_engines import VLLMEngine
 
 
 @pytest.fixture(autouse=True)
@@ -73,7 +73,7 @@ def test_environment_overrides_are_never_cached(monkeypatch, name):
 
 def test_get_engine_observes_a_stopped_server_immediately():
     EngineRegistry.register_value("ollama", OllamaEngine)
-    cfg = UltronConfig()
+    cfg = StarkConfig()
     cfg.engine.ollama.host = "http://localhost:11434"
     responses = [httpx.Response(200), httpx.ConnectError("stopped")]
     with patch.object(httpx.Client, "get", side_effect=responses) as probe:

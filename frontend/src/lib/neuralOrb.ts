@@ -338,7 +338,7 @@ export function hueAngle(hex: string): number {
   const q = 0.211 * r - 0.523 * g + 0.312 * b;
   return Math.atan2(q, i);
 }
-const ULTRON_RED_HUE = hueAngle('#ff2a1f');
+const STARK_RED_HUE = hueAngle('#ff2a1f');
 
 type Target = { fb: WebGLFramebuffer; tex: WebGLTexture; w: number; h: number };
 
@@ -459,7 +459,7 @@ export class NeuralOrb {
       const gl = open(canvas);
       return gl ? new NeuralOrb(canvas, gl, grains) : null;
     } catch (e) {
-      console.warn('[ultron] neural orb unavailable:', (e as Error).message);
+      console.warn('[stark] neural orb unavailable:', (e as Error).message);
       return null;
     }
   }
@@ -708,7 +708,7 @@ export class NeuralOrb {
     bind(0, acc, 'uA');
     bind(1, halfBlur, 'uM');
     bind(2, quarterBlur, 'uW');
-    const turn = hueAngle(f.accent) - ULTRON_RED_HUE;
+    const turn = hueAngle(f.accent) - STARK_RED_HUE;
     const isRed = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) < 0.05;
     this.set(cp, {
       uRes: [S, S], uC: [C, C], uR: R, uSC: SC, uHeat: heat, uBreathe: breathe, uAmp: amp,

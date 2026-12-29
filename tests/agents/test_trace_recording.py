@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from unittest.mock import patch
 
-from ultron.agents._stubs import AgentResult
-from ultron.agents.executor import AgentExecutor
-from ultron.agents.manager import AgentManager
-from ultron.core.events import EventBus, EventType
-from ultron.traces.store import TraceStore
+from stark.agents._stubs import AgentResult
+from stark.agents.executor import AgentExecutor
+from stark.agents.manager import AgentManager
+from stark.core.events import EventBus, EventType
+from stark.traces.store import TraceStore
 
 
 def test_executor_records_trace(tmp_path):
@@ -58,7 +58,7 @@ def test_executor_records_trace(tmp_path):
 
 def test_executor_records_error_trace(tmp_path):
     """execute_tick records an error trace on failure."""
-    from ultron.agents.errors import FatalError
+    from stark.agents.errors import FatalError
 
     mgr = AgentManager(str(tmp_path / "agents.db"))
     trace_store = TraceStore(str(tmp_path / "traces.db"))

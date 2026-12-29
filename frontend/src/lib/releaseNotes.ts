@@ -53,13 +53,13 @@ export const NOTES: Notes[] = [
   },
 ];
 
-const SEEN = 'ultron.notes.seen';
+const SEEN = 'stark.notes.seen';
 
 /** The notes to show once after an update. A first install has nothing to compare, so it gets none. */
 export function unseenNotes(version: string): Notes | null {
   const mine = version.split('-')[0];
   if (!mine || localStorage.getItem(SEEN) === mine) return null;
-  const usedBefore = localStorage.getItem(SEEN) || localStorage.getItem('ultron.setup') || localStorage.getItem('ultron.settings');
+  const usedBefore = localStorage.getItem(SEEN) || localStorage.getItem('stark.setup') || localStorage.getItem('stark.settings');
   const notes = NOTES.find((n) => n.version === mine);
   if (usedBefore && notes) return notes;
   notesSeen(mine);

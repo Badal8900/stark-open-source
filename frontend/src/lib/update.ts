@@ -50,22 +50,22 @@ export function pick(releases: Release[], phone: Pick<Phone, 'version' | 'abis'>
   return best;
 }
 
-export const phoneApp = (): Promise<Phone> => invoke<Phone>('plugin:ultronupdate|state');
+export const phoneApp = (): Promise<Phone> => invoke<Phone>('plugin:starkupdate|state');
 
 /** Asks GitHub. It sees your internet address and nothing else about you. */
 export async function findUpdate(phone: Phone): Promise<Update | null> {
   const r = await fetch(RELEASES, { signal: AbortSignal.timeout(15_000), headers: { Accept: 'application/vnd.github+json' } });
   if (!r.ok) throw new Error(`GitHub ${r.status}`);
   const u = pick((await r.json()) as Release[], phone);
-  localStorage.setItem('ultron.update.checked', String(Date.now()));
-  localStorage.setItem('ultron.update.found', JSON.stringify(u));
+  localStorage.setItem('stark.update.checked', String(Date.now()));
+  localStorage.setItem('stark.update.found', JSON.stringify(u));
   return u;
 }
 
 /** What the last look found, until you have it. */
 export function lastFound(phone: Pick<Phone, 'version'>): Update | null {
   try {
-    const u = JSON.parse(localStorage.getItem('ultron.update.found') ?? 'null') as Update | null;
+    const u = JSON.parse(localStorage.getItem('stark.update.found') ?? 'null') as Update | null;
     return u && isNewer(u.version, phone.version) ? u : null;
   } catch {
     return null;
@@ -73,13 +73,13 @@ export function lastFound(phone: Pick<Phone, 'version'>): Update | null {
 }
 
 /** By itself: when you open Stark or come back to it, at most every six hours. */
-export const checkIsDue = (now = Date.now()): boolean => Math.abs(now - Number(localStorage.getItem('ultron.update.checked') ?? 0)) > 6 * HOUR;
+export const checkIsDue = (now = Date.now()): boolean => Math.abs(now - Number(localStorage.getItem('stark.update.checked') ?? 0)) > 6 * HOUR;
 
 /** "Later" keeps the pop-up away for a day. A newer version asks again at once. */
-export const later = (version: string, now = Date.now()) => localStorage.setItem('ultron.update.later', JSON.stringify([version, now]));
+export const later = (version: string, now = Date.now()) => localStorage.setItem('stark.update.later', JSON.stringify([version, now]));
 export function mayAsk(version: string, now = Date.now()): boolean {
   try {
-    const [v, at] = JSON.parse(localStorage.getItem('ultron.update.later') ?? '[]');
+    const [v, at] = JSON.parse(localStorage.getItem('stark.update.later') ?? '[]');
     return v !== version || now - at > 24 * HOUR;
   } catch {
     return true;
@@ -89,6 +89,6 @@ export function mayAsk(version: string, now = Date.now()): boolean {
 export function download(u: Update, onPercent: (n: number) => void): Promise<void> {
   const onData = new Channel<{ percent: number }>();
   onData.onmessage = (m) => onPercent(m.percent);
-  return invoke('plugin:ultronupdate|get', { url: u.url, sha256: u.sha256, mb: u.mb, onData });
+  return invoke('plugin:starkupdate|get', { url: u.url, sha256: u.sha256, mb: u.mb, onData });
 }
-export const install = (): Promise<void> => invoke('plugin:ultronupdate|install');
+export const install = (): Promise<void> => invoke('plugin:starkupdate|install');

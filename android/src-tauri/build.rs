@@ -12,9 +12,9 @@ fn main() {
     };
     tauri_build::try_build(
         tauri_build::Attributes::new()
-            .plugin("ultronvoice", plugin(&["listen", "speak", "stop", "qr"]))
+            .plugin("starkvoice", plugin(&["listen", "speak", "stop", "qr"]))
             .plugin(
-                "ultronbrain",
+                "starkbrain",
                 plugin(&[
                     "cloud",
                     "aistop",
@@ -25,14 +25,13 @@ fn main() {
                     "gemmadelete",
                     "open",
                     "paste",
-                    "saveqr",
                     "vaultget",
                     "vaultset",
                 ]),
             )
-            .plugin("ultronpilot", plugin(&["state", "allow", "fly", "halt", "learn", "replay", "lessons", "unlearn"]))
-            .plugin("ultroncommand", plugin(&["run", "lookup"]))
-            .plugin("ultronupdate", plugin(&["state", "get", "install"])),
+            .plugin("starkpilot", plugin(&["state", "allow", "fly", "halt", "learn", "replay", "lessons", "unlearn"]))
+            .plugin("starkcommand", plugin(&["run", "lookup"]))
+            .plugin("starkupdate", plugin(&["state", "get", "install"])),
     )
     .expect("tauri build");
 }

@@ -4,8 +4,8 @@ import json
 
 import pytest
 
-from ultron.server import saved_sites
-from ultron.server import ultron_brain as b
+from stark.server import saved_sites
+from stark.server import stark_brain as b
 
 
 @pytest.fixture
@@ -21,7 +21,7 @@ def test_save_open_list_and_forget(opened):
     assert "Saved" in b._instant("t", "save site Chargeability as https://a.test/x?y=1")
     for said in (
         "Open our website chargeability",
-        "Ultron, open chargeability.",
+        "Stark, open chargeability.",
         "open the chargeability website please",
         "go to my chargeability dashboard",
     ):

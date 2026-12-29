@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from ultron.core.registry import ModelRegistry
-from ultron.core.types import ModelSpec
-from ultron.learning._stubs import RoutingContext
-from ultron.learning.routing.router import (
+from stark.core.registry import ModelRegistry
+from stark.core.types import ModelSpec
+from stark.learning._stubs import RoutingContext
+from stark.learning.routing.router import (
     HeuristicRouter,
     build_routing_context,
 )

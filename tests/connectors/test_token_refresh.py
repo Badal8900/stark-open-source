@@ -10,8 +10,8 @@ from urllib.parse import parse_qs
 import httpx
 import pytest
 
-from ultron.connectors.spotify import SpotifyConnector
-from ultron.connectors.strava import StravaConnector
+from stark.connectors.spotify import SpotifyConnector
+from stark.connectors.strava import StravaConnector
 
 _TOKENS = {
     "access_token": "old",

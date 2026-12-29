@@ -7,11 +7,11 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from ultron.agents._stubs import AgentResult
-from ultron.agents.deep_research import DeepResearchAgent
-from ultron.connectors.store import KnowledgeStore
-from ultron.core.registry import AgentRegistry
-from ultron.tools.knowledge_search import KnowledgeSearchTool
+from stark.agents._stubs import AgentResult
+from stark.agents.deep_research import DeepResearchAgent
+from stark.connectors.store import KnowledgeStore
+from stark.core.registry import AgentRegistry
+from stark.tools.knowledge_search import KnowledgeSearchTool
 
 # ---------------------------------------------------------------------------
 # Fixtures

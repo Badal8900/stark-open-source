@@ -6,11 +6,11 @@ import json
 
 import pytest
 
-from ultron.agents._stubs import AgentResult
-from ultron.agents.executor import AgentExecutor, _tool_calls_for_storage
-from ultron.agents.manager import AgentManager
-from ultron.core.events import EventBus
-from ultron.core.types import ToolResult
+from stark.agents._stubs import AgentResult
+from stark.agents.executor import AgentExecutor, _tool_calls_for_storage
+from stark.agents.manager import AgentManager
+from stark.core.events import EventBus
+from stark.core.types import ToolResult
 
 
 def test_tool_results_are_serialized_for_managed_messages() -> None:

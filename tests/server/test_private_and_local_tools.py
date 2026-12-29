@@ -6,8 +6,8 @@ import json
 import httpx
 import pytest
 
-from ultron.server import pilot_mode, vision_mode
-from ultron.server import ultron_brain as b
+from stark.server import pilot_mode, vision_mode
+from stark.server import stark_brain as b
 
 
 @pytest.fixture(autouse=True)
@@ -50,7 +50,7 @@ def _ollama(monkeypatch, cloud_error=None):
 
 
 def test_private_mode_never_asks_the_cloud(monkeypatch):
-    monkeypatch.setenv("ULTRON_PROVIDER", "nvidia")
+    monkeypatch.setenv("STARK_PROVIDER", "nvidia")
     monkeypatch.setenv("NVIDIA_API_KEY", "nvapi-test")
     assert "is on" in b._instant("t", "private mode")
     seen = _ollama(monkeypatch)
@@ -114,7 +114,7 @@ def test_local_model_gets_everyday_tools_and_the_tool_results(monkeypatch):
 
 
 def test_silent_provider_is_not_asked_again_at_once(monkeypatch):
-    monkeypatch.setenv("ULTRON_PROVIDER", "nvidia")
+    monkeypatch.setenv("STARK_PROVIDER", "nvidia")
     monkeypatch.setenv("NVIDIA_API_KEY", "nvapi-test")
     seen = _ollama(monkeypatch, httpx.ReadTimeout("silent"))
     ask = [{"role": "user", "content": "weather in X?"}]
@@ -124,7 +124,7 @@ def test_silent_provider_is_not_asked_again_at_once(monkeypatch):
 
 
 def test_pilot_on_nvidia_skips_thinking_and_has_a_backup(monkeypatch):
-    monkeypatch.setenv("ULTRON_PROVIDER", "nvidia")
+    monkeypatch.setenv("STARK_PROVIDER", "nvidia")
     monkeypatch.setenv("NVIDIA_API_KEY", "nvapi-test")
     monkeypatch.setattr(b, "BRAIN_MODEL", "nvidia/big")
     monkeypatch.setitem(pilot_mode._SLOW, "until", 0.0)

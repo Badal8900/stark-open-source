@@ -13,7 +13,7 @@ if not exist ".venv\Scripts\python.exe" (
   echo [X] Stark isn't installed in this folder yet: the .venv folder is missing.
   echo.
   echo     Install it with uv ^(https://docs.astral.sh/uv/^), in this folder:
-  echo       uv sync --extra desktop --extra voice --extra ultron-desktop --extra browser
+  echo       uv sync --extra desktop --extra voice --extra stark-desktop --extra browser
   echo       cd frontend
   echo       npx -y npm@11.19.0 install
   echo.
@@ -21,7 +21,7 @@ if not exist ".venv\Scripts\python.exe" (
   exit /b 1
 )
 
-".venv\Scripts\python.exe" -m ultron.launcher %*
+".venv\Scripts\python.exe" -m stark.launcher %*
 if errorlevel 1 (
   echo.
   pause

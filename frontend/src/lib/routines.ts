@@ -8,7 +8,7 @@ import { parseCommand, runCommand } from './commands';
 
 export type Routine = { say: string; steps: string[] };
 
-const ROUTINES = 'ultron.phone.routines';
+const ROUTINES = 'stark.phone.routines';
 const MOST = 30;
 const load = (): Routine[] => {
   try {
@@ -22,7 +22,7 @@ const save = (items: Routine[]) => localStorage.setItem(ROUTINES, JSON.stringify
 
 /** What was said without "hey Stark, please", as typed. */
 const clean = (s: string) =>
-  s.trim().replace(/’/g, "'").replace(/^(?:(?:hey|ok|okay)\s+)?(?:(?:stark|ultron)[\s,.!]+)?(?:(?:please|can you|could you)\s+)*/i, '').replace(/(?:[\s,]+(?:please|stark|ultron))?[\s.!?]+$|[\s,]+(?:please|stark|ultron)$/i, '');
+  s.trim().replace(/’/g, "'").replace(/^(?:(?:hey|ok|okay)\s+)?(?:stark[\s,.!]+)?(?:(?:please|can you|could you)\s+)*/i, '').replace(/(?:[\s,]+(?:please|stark))?[\s.!?]+$|[\s,]+(?:please|stark)$/i, '');
 /** Two ways to say or write the same phrase give the same key. */
 const key = (s: string) => clean(s).toLowerCase().replace(/\bi am\b/g, "i'm").replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
 

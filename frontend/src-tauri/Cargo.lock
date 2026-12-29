@@ -2814,7 +2814,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "openjarvis-desktop"
+name = "stark-desktop"
 version = "1.0.1"
 dependencies = [
  "dispatch",

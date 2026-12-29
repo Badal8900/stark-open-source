@@ -7,7 +7,7 @@ Run manually::
 
 Or register as a scheduled task::
 
-    ultron scheduler create "Run daily digest" --type cron --value "0 9 * * *"
+    stark scheduler create "Run daily digest" --type cron --value "0 9 * * *"
 """
 
 from __future__ import annotations
@@ -51,7 +51,7 @@ def main(topics: str, model: str | None, engine_key: str | None) -> None:
     )
 
     try:
-        from ultron import Ultron
+        from stark import Stark
 
         kwargs: dict[str, str | None] = {}
         if model:
@@ -59,12 +59,12 @@ def main(topics: str, model: str | None, engine_key: str | None) -> None:
         if engine_key:
             kwargs["engine_key"] = engine_key
 
-        j = Ultron(**kwargs)  # type: ignore[arg-type]
+        j = Stark(**kwargs)  # type: ignore[arg-type]
     except Exception as exc:
         click.echo(
-            f"Error: Could not initialize Ultron: {exc}\n\n"
+            f"Error: Could not initialize Stark: {exc}\n\n"
             "Make sure an inference engine is running (e.g. `ollama serve`) "
-            "and the openjarvis package is installed (`uv sync`).",
+            "and the stark package is installed (`uv sync`).",
             err=True,
         )
         raise SystemExit(1) from exc

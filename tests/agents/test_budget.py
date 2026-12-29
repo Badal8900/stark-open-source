@@ -1,7 +1,7 @@
-from ultron.agents._stubs import AgentResult
-from ultron.agents.executor import AgentExecutor
-from ultron.agents.manager import AgentManager
-from ultron.core.events import EventBus, EventType
+from stark.agents._stubs import AgentResult
+from stark.agents.executor import AgentExecutor
+from stark.agents.manager import AgentManager
+from stark.core.events import EventBus, EventType
 
 
 def test_budget_exceeded_sets_status(tmp_path):

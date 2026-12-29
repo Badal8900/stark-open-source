@@ -37,7 +37,7 @@ export function isBargeIn(heard: string, speaking: string): boolean {
 
 /** Saying just one of these while Stark is thinking or speaking stops it. */
 export const STOP_WORDS =
-  /^\s*(ok(ay)?\s+)?((stark|ultron)\s+)?(stop|wait|hold on|enough|shut up|quiet|ruko|bas|chup)\b[\s.!,]*(stark|ultron|please)?[\s.!]*$/i;
+  /^\s*(ok(ay)?\s+)?(stark\s+)?(stop|wait|hold on|enough|shut up|quiet|ruko|bas|chup)\b[\s.!,]*(stark|please)?[\s.!]*$/i;
 
 /**
  * Whether live recognition text should cut Stark off now. Stop words work

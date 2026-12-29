@@ -50,7 +50,7 @@ export function ErrorReportPanel({ report, onDismiss }: Props) {
   return (
     <div
       role="alert"
-      className="jv-error rounded-xl border p-3 text-sm my-2"
+      className="stk-error rounded-xl border p-3 text-sm my-2"
       style={{ borderColor: 'rgba(220,38,38,0.4)', background: 'rgba(220,38,38,0.06)' }}
     >
       <div className="flex items-start gap-2">

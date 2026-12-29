@@ -6,12 +6,12 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from ultron.agents._stubs import AgentResult
-from ultron.agents.native_openhands import NativeOpenHandsAgent
-from ultron.agents.native_react import NativeReActAgent
-from ultron.agents.orchestrator import OrchestratorAgent
-from ultron.agents.simple import SimpleAgent
-from ultron.core.events import EventBus, EventType
+from stark.agents._stubs import AgentResult
+from stark.agents.native_openhands import NativeOpenHandsAgent
+from stark.agents.native_react import NativeReActAgent
+from stark.agents.orchestrator import OrchestratorAgent
+from stark.agents.simple import SimpleAgent
+from stark.core.events import EventBus, EventType
 
 # ---------------------------------------------------------------------------
 # Helpers

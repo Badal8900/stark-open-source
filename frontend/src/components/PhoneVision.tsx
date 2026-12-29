@@ -205,8 +205,8 @@ export const CAM_CSS = `
 .pv-frame{position:absolute;inset:27% 13% 33%;z-index:1;pointer-events:none;transition:inset .5s cubic-bezier(.2,.9,.25,1.15)}
 .pv-frame i{position:absolute;width:30px;height:30px;border:solid rgba(255,255,255,.85);border-width:3px 0 0 3px;border-radius:14px 0 0 0}
 .pv-frame i:nth-child(2){right:0;transform:rotate(90deg)}.pv-frame i:nth-child(3){right:0;bottom:0;transform:rotate(180deg)}.pv-frame i:nth-child(4){bottom:0;transform:rotate(-90deg)}
-.jv-thinking .pv-frame{inset:31% 20% 37%}
-.jv-thinking .pv-frame::after{content:"";position:absolute;inset:0 4px;border-top:2px solid var(--acc);background:linear-gradient(color-mix(in srgb,var(--acc) 32%,transparent),transparent 40%);animation:pv-scan 1.5s ease-in-out infinite alternate}
+.stk-thinking .pv-frame{inset:31% 20% 37%}
+.stk-thinking .pv-frame::after{content:"";position:absolute;inset:0 4px;border-top:2px solid var(--acc);background:linear-gradient(color-mix(in srgb,var(--acc) 32%,transparent),transparent 40%);animation:pv-scan 1.5s ease-in-out infinite alternate}
 @keyframes pv-scan{from{transform:translateY(0)}to{transform:translateY(96%)}}
 .pv-asks{position:absolute;left:0;right:0;bottom:calc(max(env(safe-area-inset-bottom),20px) + 88px);z-index:3;display:flex;gap:8px;overflow-x:auto;padding:0 14px;scrollbar-width:none}
 .pv-asks button{background:rgba(14,4,4,.72)}

@@ -10,11 +10,11 @@ import httpx
 import pytest
 import respx
 
-from ultron.core.registry import EngineRegistry
-from ultron.core.types import Message, Role
-from ultron.engine._stubs import ResponseFormat
-from ultron.engine.cloud import CloudEngine
-from ultron.engine.ollama import OllamaEngine
+from stark.core.registry import EngineRegistry
+from stark.core.types import Message, Role
+from stark.engine._stubs import ResponseFormat
+from stark.engine.cloud import CloudEngine
+from stark.engine.ollama import OllamaEngine
 
 # ---------------------------------------------------------------------------
 # ResponseFormat dataclass
@@ -272,7 +272,7 @@ class TestGoogleStructuredOutput:
             {"google": mock.MagicMock(), "google.genai": mock.MagicMock()},
         ):
             with mock.patch(
-                "ultron.engine.cloud.genai_types", fake_genai_types, create=True
+                "stark.engine.cloud.genai_types", fake_genai_types, create=True
             ):
                 # We need to actually test the config mutation. The simplest
                 # approach is to observe the config object passed to

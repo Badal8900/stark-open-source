@@ -130,7 +130,7 @@ export function UpdateRow({ s }: { s: UpdateState }) {
         <b>Stark {s.mine.split('-')[0]}</b>
         <small role="status">{says}</small>
       </span>
-      <button className="jv-reset" disabled={s.step === 'checking'} onClick={found ? s.show : s.check}>{found ? 'Update' : 'Check for updates'}</button>
+      <button className="stk-reset" disabled={s.step === 'checking'} onClick={found ? s.show : s.check}>{found ? 'Update' : 'Check for updates'}</button>
     </div>
   );
 }
@@ -156,9 +156,9 @@ const CSS = `
 .up-row.on{border-color:color-mix(in srgb,var(--acc) 70%,#fff)}
 .up-row span{flex:1;min-width:0}.up-row b{display:block;font-size:17px;font-weight:500;color:var(--text)}
 .up-row small{display:block;margin-top:3px;font-size:14px;line-height:1.4;color:var(--muted)}
-.jv-phone .jv-drawer .up-row .jv-reset{flex:none;height:48px;padding:0 18px;margin:0}
-.jv-phone .jv-drawer .up-row.on .jv-reset{border-color:transparent;background:var(--text);color:#1a0505}
+.stk-phone .stk-drawer .up-row .stk-reset{flex:none;height:48px;padding:0 18px;margin:0}
+.stk-phone .stk-drawer .up-row.on .stk-reset{border-color:transparent;background:var(--text);color:#1a0505}
 @media (max-height:480px){.up-do{flex-direction:row-reverse;padding-inline:8px}.up .ph-start{flex:1;margin:0}}
-@media (max-width:359px){.up-row{flex-wrap:wrap}.up-row .jv-reset{width:100%}}
+@media (max-width:359px){.up-row{flex-wrap:wrap}.up-row .stk-reset{width:100%}}
 @media (prefers-reduced-motion:reduce){.up-over,.up-over .up{animation:none}}
 `;

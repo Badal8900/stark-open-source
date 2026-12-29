@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from ultron.core.types import ToolResult
-from ultron.tools._stubs import (
+from stark.core.types import ToolResult
+from stark.tools._stubs import (
     BaseTool,
     ToolSpec,
     build_tool_descriptions,

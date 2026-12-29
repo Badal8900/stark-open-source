@@ -6,14 +6,14 @@ from unittest.mock import MagicMock
 
 import pytest
 
-import ultron.agents.hybrid.conductor as conductor_module
-import ultron.agents.hybrid.minions as minions_module
-from ultron.agents._stubs import AgentContext
-from ultron.agents.hybrid.advisors import AdvisorsAgent
-from ultron.agents.hybrid.conductor import ConductorAgent
-from ultron.agents.hybrid.minions import MinionsAgent
-from ultron.core.events import EventBus, EventType
-from ultron.security.capabilities import CapabilityPolicy
+import stark.agents.hybrid.conductor as conductor_module
+import stark.agents.hybrid.minions as minions_module
+from stark.agents._stubs import AgentContext
+from stark.agents.hybrid.advisors import AdvisorsAgent
+from stark.agents.hybrid.conductor import ConductorAgent
+from stark.agents.hybrid.minions import MinionsAgent
+from stark.core.events import EventBus, EventType
+from stark.security.capabilities import CapabilityPolicy
 
 
 class _Limiter:

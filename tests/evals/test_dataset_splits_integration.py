@@ -18,13 +18,13 @@ import pytest
 pytestmark = pytest.mark.hub
 
 PROVIDERS = [
-    ("ultron.evals.datasets.pinchbench", "PinchBenchDataset"),
-    ("ultron.evals.datasets.liveresearch", "LiveResearchBenchDataset"),
-    ("ultron.evals.datasets.gaia", "GAIADataset"),
-    ("ultron.evals.datasets.liveresearchbench", "LiveResearchBenchDataset"),
-    ("ultron.evals.datasets.taubench", "TauBenchDataset"),
-    ("ultron.evals.datasets.toolcall15", "ToolCall15Dataset"),
-    ("ultron.evals.datasets.livecodebench", "LiveCodeBenchDataset"),
+    ("stark.evals.datasets.pinchbench", "PinchBenchDataset"),
+    ("stark.evals.datasets.liveresearch", "LiveResearchBenchDataset"),
+    ("stark.evals.datasets.gaia", "GAIADataset"),
+    ("stark.evals.datasets.liveresearchbench", "LiveResearchBenchDataset"),
+    ("stark.evals.datasets.taubench", "TauBenchDataset"),
+    ("stark.evals.datasets.toolcall15", "ToolCall15Dataset"),
+    ("stark.evals.datasets.livecodebench", "LiveCodeBenchDataset"),
 ]
 
 
@@ -80,7 +80,7 @@ def test_train_and_test_are_disjoint_per_provider(mod_name, cls_name):
 @pytest.mark.slow
 def test_toolcall15_split_is_nonempty():
     """Regression: toolcall15 must not silently return 0 records for split=train."""
-    from ultron.evals.datasets.toolcall15 import ToolCall15Dataset
+    from stark.evals.datasets.toolcall15 import ToolCall15Dataset
 
     ds = ToolCall15Dataset()
     ds.load(split="train", seed=42)

@@ -6,8 +6,8 @@ import httpx
 import pytest
 import respx
 
-from ultron.core.types import Message, Role
-from ultron.engine.openai_compat_engines import (
+from stark.core.types import Message, Role
+from stark.engine.openai_compat_engines import (
     OpenAICompatEngine,
     VLLMEngine,
     normalize_openai_base_url,

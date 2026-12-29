@@ -6,10 +6,10 @@ export type Lesson = { name: string; steps: string[] };
 export type Task = { do: 'learn' | 'replay' | 'unlearn'; name: string } | { do: 'list' };
 
 export const lessons = (): Promise<Lesson[]> =>
-  invoke<{ lessons: Lesson[] }>('plugin:ultronpilot|lessons').then((r) => r.lessons, () => []);
-export const unlearn = (name: string) => invoke('plugin:ultronpilot|unlearn', { name }).catch(() => undefined);
+  invoke<{ lessons: Lesson[] }>('plugin:starkpilot|lessons').then((r) => r.lessons, () => []);
+export const unlearn = (name: string) => invoke('plugin:starkpilot|unlearn', { name }).catch(() => undefined);
 
-const CALL = /^[^\p{L}\p{M}\p{N}]*((hey|ok|okay)\s+)?((stark|ultron)[\s,.!]+)?((please|can you|could you)\s+)*|([\s,]+(please|stark|ultron|sir))*[^\p{L}\p{M}\p{N}]*$/giu;
+const CALL = /^[^\p{L}\p{M}\p{N}]*((hey|ok|okay)\s+)?(stark[\s,.!]+)?((please|can you|could you)\s+)*|([\s,]+(please|stark|sir|bro|bhai))*[^\p{L}\p{M}\p{N}]*$/giu;
 const plain = (s: string) => s.replace(CALL, '').trim();
 const key = (s: string) => plain(s).toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
 
@@ -40,10 +40,10 @@ export async function runTask(task: Task, known: Lesson[], signal: AbortSignal):
     await unlearn(task.name);
     return `Forgotten: ${task.name}.`;
   }
-  const halt = () => void invoke('plugin:ultronpilot|halt').catch(() => undefined);
+  const halt = () => void invoke('plugin:starkpilot|halt').catch(() => undefined);
   signal.addEventListener('abort', halt);
   try {
-    return (await invoke<{ said: string }>(`plugin:ultronpilot|${task.do}`, { name: task.name })).said;
+    return (await invoke<{ said: string }>(`plugin:starkpilot|${task.do}`, { name: task.name })).said;
   } catch (e) {
     return errorText(e) === 'off' ? 'Pilot is switched off in Android’s Accessibility settings.' : 'That didn’t work. Please try again.';
   } finally {

@@ -55,7 +55,7 @@ export function PhoneSetup(p: { link: PhoneLink; step: SetupStep; onStep: (s: Se
             {gemma?.state === 'ready' ? <Check size={26} aria-hidden /> : <Smartphone size={26} aria-hidden />}
             <span><b>On this phone</b><small>{gemma?.state === 'ready' ? 'Ready: Google Gemma' : 'Google Gemma. No key, private, works offline. 2.5 GB.'}</small></span>
           </button>
-          <button className={ready ? 'jv-reset jv-go' : 'jv-reset'} onClick={p.onClose}>{ready ? 'Done' : 'Later'}</button>
+          <button className={ready ? 'stk-reset stk-go' : 'stk-reset'} onClick={p.onClose}>{ready ? 'Done' : 'Later'}</button>
         </>
       )}
       {step === 'key' && (
@@ -158,10 +158,10 @@ export function KeyStep({ link, onSave }: { link: PhoneLink; onSave: (l: PhoneLi
             {asking === b && (
               <div className="pu-cost" role="alertdialog" aria-label={`Use ${name}?`}>
                 <p><b>This will cost you money.</b> {name} is a paid API: every answer is charged to your account there. Make sure you have enough credits.</p>
-                <button className="jv-reset jv-go" disabled={paidBusy} onClick={() => void enablePaid(b as Paid)}>
+                <button className="stk-reset stk-go" disabled={paidBusy} onClick={() => void enablePaid(b as Paid)}>
                   {paidBusy ? 'Copying key from PC…' : `Yes, use ${name}`}
                 </button>
-                <button className="jv-reset" disabled={paidBusy} onClick={() => (setAsking(null), setPaidNote(''))}>Keep it off</button>
+                <button className="stk-reset" disabled={paidBusy} onClick={() => (setAsking(null), setPaidNote(''))}>Keep it off</button>
                 {paidNote && <p role="status">{paidNote}</p>}
               </div>
             )}
@@ -170,20 +170,20 @@ export function KeyStep({ link, onSave }: { link: PhoneLink; onSave: (l: PhoneLi
                 <ol>
                   <li>
                     Open {name} and sign in. {SIGN_IN[b]}
-                    <button className="jv-reset jv-go" onClick={() => void openKeyPage(b).catch((e) => setNote(errorText(e)))}>Open {name}</button>
+                    <button className="stk-reset stk-go" onClick={() => void openKeyPage(b).catch((e) => setNote(errorText(e)))}>Open {name}</button>
                   </li>
                   <li>Tap <b>{MAKE[b]}</b>, give it any name, then copy the key.</li>
                   <li>
                     Come back here and paste it.
-                    <button className="jv-reset jv-go" disabled={busy} onClick={() => void pasteKey().then(add).catch((e) => setNote(errorText(e)))}>Paste my key</button>
+                    <button className="stk-reset stk-go" disabled={busy} onClick={() => void pasteKey().then(add).catch((e) => setNote(errorText(e)))}>Paste my key</button>
                   </li>
                 </ol>
                 <form onSubmit={(e) => (e.preventDefault(), void add(key))}>
                   <input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="Or type it here" aria-label="AI key" autoComplete="off" />
-                  {key && <button className="jv-reset" disabled={busy}>Add</button>}
+                  {key && <button className="stk-reset" disabled={busy}>Add</button>}
                 </form>
                 <p role="status">{note || 'The key stays on this phone and goes only to that service.'}</p>
-                {mine && <button className="jv-reset" onClick={() => (onSave({ ...link, [b]: '', paid: link.paid === b ? '' : link.paid }), show(null))}>Remove this key</button>}
+                {mine && <button className="stk-reset" onClick={() => (onSave({ ...link, [b]: '', paid: link.paid === b ? '' : link.paid }), show(null))}>Remove this key</button>}
               </>
             )}
           </section>
@@ -205,7 +205,7 @@ export function GemmaStep({ link, gemma, onSave, onDone }: { link: PhoneLink; ge
       {(s === 'none' || s === 'failed') && (
         <>
           {s === 'failed' && !note && <p role="status">The download didn’t finish. Try again.</p>}
-          <button className="jv-reset jv-go" onClick={get}>Download (2.5 GB, on Wi‑Fi)</button>
+          <button className="stk-reset stk-go" onClick={get}>Download (2.5 GB, on Wi‑Fi)</button>
         </>
       )}
       {(s === 'loading' || s === 'waiting' || s === 'checking') && (
@@ -222,11 +222,11 @@ export function GemmaStep({ link, gemma, onSave, onDone }: { link: PhoneLink; ge
             <input type="checkbox" checked={link.gemmaFirst} onChange={(e) => onSave({ ...link, gemmaFirst: e.target.checked })} />
             <span><b>Always use Gemma first</b><small>Off: Gemma steps in when there is no internet or no key.</small></span>
           </label>
-          {onDone && <button className="jv-reset jv-go" onClick={onDone}>Done</button>}
+          {onDone && <button className="stk-reset stk-go" onClick={onDone}>Done</button>}
         </>
       )}
       {s !== 'none' && s !== 'checking' && (
-        <button className="jv-reset" onClick={() => void gemmaDelete()}>{s === 'ready' ? 'Remove it (frees 2.5 GB)' : 'Cancel'}</button>
+        <button className="stk-reset" onClick={() => void gemmaDelete()}>{s === 'ready' ? 'Remove it (frees 2.5 GB)' : 'Cancel'}</button>
       )}
       <p role="alert">{note}</p>
     </>
@@ -241,16 +241,16 @@ export const SETUP_CSS = `
 .pu-way{display:flex;align-items:center;gap:18px;flex:none;min-height:96px;padding:18px 20px;border:1px solid var(--edge);border-radius:28px;background:#1d0b0b;color:var(--text);text-align:left;font:inherit}
 .pu-way:active{background:#2c1010}.pu-way svg{flex:none;color:var(--acc)}
 .pu b{font-weight:500}.pu-way b{font-size:18px}.pu small{display:block;margin-top:2px;font-size:15px;line-height:1.4;color:var(--muted)}
-.pu .jv-reset{flex:none;width:100%;min-height:52px;border:1px solid var(--edge);border-radius:26px;background:none;color:var(--text);font:500 16px "Geist Variable",sans-serif}
-.pu .jv-go{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 22%,transparent)}.pu .jv-reset:disabled{opacity:.5}
+.pu .stk-reset{flex:none;width:100%;min-height:52px;border:1px solid var(--edge);border-radius:26px;background:none;color:var(--text);font:500 16px "Geist Variable",sans-serif}
+.pu .stk-go{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 22%,transparent)}.pu .stk-reset:disabled{opacity:.5}
 .pu-ai{flex:none;display:flex;flex-direction:column;gap:16px;padding:6px 20px;border:1px solid var(--edge);border-radius:28px;background:#1d0b0b}
 .pu-ai>div:first-child{display:flex;align-items:center;gap:16px}.pu-ai>div:first-child>button{flex:1;min-height:60px;padding:0;border:0;background:none;color:var(--text);text-align:left;font:inherit}
 .pu-ai>:last-child:not(:first-child){margin-bottom:14px}.pu-cost{display:flex;flex-direction:column;gap:12px}.pu-cost p{color:#ffb4a0}
 .pu ol{margin:0;padding:0;list-style:none;counter-reset:s;display:flex;flex-direction:column;gap:18px}
 .pu li{position:relative;padding-left:42px;counter-increment:s}
 .pu li::before{content:counter(s);position:absolute;left:0;top:-3px;width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.1);text-align:center;font-size:15px;line-height:28px}
-.pu li .jv-reset{margin-top:12px}
-.pu form{display:flex;gap:10px}.pu form .jv-reset{width:auto;padding:0 22px}
+.pu li .stk-reset{margin-top:12px}
+.pu form{display:flex;gap:10px}.pu form .stk-reset{width:auto;padding:0 22px}
 .pu input[type=password]{flex:1;min-width:0;height:52px;padding:0 18px;border:1px solid var(--edge);border-radius:26px;background:#1d0b0b;color:var(--text);font:inherit}
 .pu progress{width:100%;height:8px;accent-color:var(--acc)}
 .pu-check{display:flex;gap:16px;align-items:center;min-height:56px}.pu-check input{flex:none;width:24px;height:24px;accent-color:var(--acc)}

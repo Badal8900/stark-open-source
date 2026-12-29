@@ -12,7 +12,7 @@ export function isHindi(text: string): boolean {
 /** "speak Gujarati": the language to switch the window to, or '' when that wasn't asked. */
 export function askedLanguage(said: string): '' | 'en-IN' | 'hi-IN' | 'gu-IN' {
   const m =
-    /^\W*(?:(?:hey )?(?:stark|ultron)\W+)?(?:please )?(?:(?:speak|talk|reply|answer)(?: to me| with me)?(?: only)?(?: in)?|(?:switch|change)(?: your)?(?: language| voice)?(?: to)?|use(?: an?| the| your)?|add(?: an?)?) (gujarati|gujrati|hindi|english)(?: voice| language| mode)?(?: please| now)?\W*$/i.exec(said) ??
+    /^\W*(?:(?:hey )?stark\W+)?(?:please )?(?:(?:speak|talk|reply|answer)(?: to me| with me)?(?: only)?(?: in)?|(?:switch|change)(?: your)?(?: language| voice)?(?: to)?|use(?: an?| the| your)?|add(?: an?)?) (gujarati|gujrati|hindi|english)(?: voice| language| mode)?(?: please| now)?\W*$/i.exec(said) ??
     /^\W*(gujarati|gujrati|hindi|english) (?:me|mein|ma|maa) (?:bolo|bol|baat karo|vaat karo)\W*$/i.exec(said);
   if (!m) return /^\W*ગુજરાતીમાં (બોલો|વાત કરો)\W*$/.test(said) ? 'gu-IN' : '';
   const name = m[1].toLowerCase();
@@ -29,7 +29,7 @@ export function plainAnswer(said: string): string {
 /** The rule for which language to answer in. brief: for Gemma on the phone, which reads its rules slowly. */
 export function replyLanguage(lang: string, brief = false): string {
   if (lang === 'pt-BR') return 'Always reply in Brazilian Portuguese, whatever language the request is in. Address the user as "senhor".';
-  if (lang === 'es-ES') return 'Always reply in Spanish, whatever language the request is in. Say titles like "sir" in Spanish too.';
+  if (lang === 'es-ES') return 'Always reply in Spanish, whatever language the request is in. Say words like "bro" in Spanish too.';
   if (lang === 'hi-IN') return 'Reply in simple spoken Hindi written in Devanagari script (keep English tech words in Latin letters).';
   if (lang === 'gu-IN') return 'Always reply in simple spoken Gujarati written in Gujarati script (keep English tech words in Latin letters).';
   if (brief) return 'Reply in English, or in Devanagari if the user speaks Hindi.';

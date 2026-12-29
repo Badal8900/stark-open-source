@@ -9,8 +9,8 @@
  *
  * Manual extraction (when the page can't help):
  *   1. Open DevTools (F12) -> Console tab; errors are in red.
- *   2. Or run in the Console: window.__ultronConsole.get()
- *   3. Or paste `window.__ultronConsole.issue()` to get the full markdown report.
+ *   2. Or run in the Console: window.__starkConsole.get()
+ *   3. Or paste `window.__starkConsole.issue()` to get the full markdown report.
  */
 
 export type ConsoleEntry = {
@@ -76,12 +76,12 @@ export function installConsoleCapture(): void {
   }
   const target = typeof window !== 'undefined' ? window : globalThis;
   Object.assign(target, {
-    __ultronConsole: {
+    __starkConsole: {
       get: () => [...entries],
       clear: () => {
         entries.length = 0;
       },
-      issue: () => buildIssueBody({ message: 'Manual report from window.__ultronConsole.issue()' }),
+      issue: () => buildIssueBody({ message: 'Manual report from window.__starkConsole.issue()' }),
     },
   });
 }

@@ -66,17 +66,17 @@ export function PhoneLinkSettings(p: {
         <button aria-pressed={!link.standalone} onClick={() => p.onSave({ ...link, standalone: false })}>Linked to my PC</button>
       </div>
       {link.standalone ? (
-        <p className="jv-hint">Stark runs on this phone alone.</p>
+        <p className="stk-hint">Stark runs on this phone alone.</p>
       ) : (
         <>
-          <p className="jv-hint" role="status">
+          <p className="stk-hint" role="status">
             {p.linked
               ? `Linked to ${link.address.replace('https://', '')}. Same brain, tools and chat as your PC.`
               : paired
                 ? 'Your PC isn’t answering, so Stark runs on this phone until it does.'
                 : 'On your PC, open Stark, then Settings, Phone, Pair my phone. Scan the code it shows.'}
           </p>
-          <button className="jv-reset jv-go" onClick={p.onScan}>
+          <button className="stk-reset stk-go" onClick={p.onScan}>
             <ScanLine size={18} aria-hidden /> {paired ? 'Scan a new code' : 'Scan the QR code'}
           </button>
           <details>
@@ -89,13 +89,13 @@ export function PhoneLinkSettings(p: {
               Pairing key (from the PC)
               <input type="password" {...field('key')} />
             </label>
-            <button className="jv-reset" onClick={saveManual}>Save and connect</button>
-            {linkError && <p className="jv-hint" role="alert">{linkError}</p>}
+            <button className="stk-reset" onClick={saveManual}>Save and connect</button>
+            {linkError && <p className="stk-hint" role="alert">{linkError}</p>}
           </details>
-          {paired && <button className="jv-reset" onClick={p.onForget}>Forget this PC and its AI keys</button>}
+          {paired && <button className="stk-reset" onClick={p.onForget}>Forget this PC and its AI keys</button>}
         </>
       )}
-      <p className="jv-hint">
+      <p className="stk-hint">
         {clouds.length
           ? `Without the PC: ${clouds.join(', ')}${hasPcKeys ? ' (keys copied from your PC)' : ''}.`
           : 'Without the PC, Stark needs a free AI key or Gemma on this phone.'}
@@ -113,7 +113,7 @@ export function OtherAi({ link, onChange, onSave }: { link: PhoneLink; onChange:
   });
   return (
     <>
-      <p className="jv-hint">For any AI service with an OpenAI-style address. Your key stays on this phone and goes only to that address.</p>
+      <p className="stk-hint">For any AI service with an OpenAI-style address. Your key stays on this phone and goes only to that address.</p>
       <label>
         API key
         <input type="password" {...field('cloudKey')} autoComplete="off" />
@@ -126,8 +126,8 @@ export function OtherAi({ link, onChange, onSave }: { link: PhoneLink; onChange:
         API address
         <input {...field('cloudBase')} autoCapitalize="none" />
       </label>
-      <button className="jv-reset jv-go" onClick={() => (onSave(link), setSaved(true))}>Save</button>
-      <p className="jv-hint" role="status">
+      <button className="stk-reset stk-go" onClick={() => (onSave(link), setSaved(true))}>Save</button>
+      <p className="stk-hint" role="status">
         {saved ? 'Saved. ' : ''}It may cost you, so it stays off until you switch it on under AI and keys.
       </p>
     </>
@@ -185,8 +185,8 @@ export function PhoneScan({ onLink, onExit }: { onLink: (l: { address: string; k
           <h3>Link to this PC?</h3>
           <p>{found.address.replace('https://', '')}</p>
           <p>Stark will use this PC’s brain and tools, share its chat, and copy its AI keys to this phone. Say yes only if it’s yours.</p>
-          <button className="jv-reset jv-go" onClick={() => onLink(found)}>Yes, link it</button>
-          <button className="jv-reset" onClick={onExit}>No</button>
+          <button className="stk-reset stk-go" onClick={() => onLink(found)}>Yes, link it</button>
+          <button className="stk-reset" onClick={onExit}>No</button>
         </section>
       ) : (
         note && <p className="pv-note" role="status">{note}</p>
@@ -203,5 +203,5 @@ const CSS = `
 .pl-ask{position:absolute;left:14px;right:14px;bottom:max(env(safe-area-inset-bottom),14px);z-index:4;display:flex;flex-direction:column;gap:12px;padding:24px;border-radius:32px;background:#1d0b0b;color:var(--text)}
 .pl-ask h3{margin:0;font-size:24px;font-weight:400;letter-spacing:-.02em}
 .pl-ask p{margin:0;line-height:1.45;overflow-wrap:anywhere}.pl-ask p+p{color:var(--muted)}
-.pl-ask .jv-reset{height:52px;border-radius:26px;border:1px solid var(--edge);background:none;color:var(--text);font:500 16px "Geist Variable",sans-serif}
+.pl-ask .stk-reset{height:52px;border-radius:26px;border:1px solid var(--edge);background:none;color:var(--text);font:500 16px "Geist Variable",sans-serif}
 `;

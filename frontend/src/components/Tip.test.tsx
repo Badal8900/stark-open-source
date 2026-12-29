@@ -4,7 +4,7 @@ import { Tip } from './Tip';
 
 /** Pull the id out of the bubble so the test can check what points at it. */
 const bubbleId = (html: string): string => {
-  const m = /class="jv-tip-bubble"[^>]*id="([^"]+)"/.exec(html);
+  const m = /class="stk-tip-bubble"[^>]*id="([^"]+)"/.exec(html);
   if (!m) throw new Error(`no bubble id in ${html}`);
   return m[1];
 };
@@ -19,7 +19,7 @@ describe('Tip', () => {
     expect(html).toContain('Vision mode');
     expect(html).toContain('role="tooltip"');
     expect(html).toContain('Vision mode: show Stark anything through your webcam');
-    expect(html).toContain('jv-tip jv-tip-top');
+    expect(html).toContain('stk-tip stk-tip-top');
   });
 
   it('points the control at the bubble with aria-describedby', () => {
@@ -31,7 +31,7 @@ describe('Tip', () => {
     );
     const id = bubbleId(html);
     expect(html).toContain(`aria-describedby="${id}"`);
-    expect(html.indexOf('aria-describedby')).toBeLessThan(html.indexOf('jv-tip-bubble'));
+    expect(html.indexOf('aria-describedby')).toBeLessThan(html.indexOf('stk-tip-bubble'));
   });
 
   it('keeps a describedby the control already had', () => {
@@ -84,7 +84,7 @@ describe('Tip', () => {
         </Tip>
       </>,
     );
-    const ids = [...html.matchAll(/class="jv-tip-bubble"[^>]*id="([^"]+)"/g)].map(
+    const ids = [...html.matchAll(/class="stk-tip-bubble"[^>]*id="([^"]+)"/g)].map(
       (m) => m[1],
     );
     expect(ids).toHaveLength(2);
@@ -98,20 +98,20 @@ describe('Tip', () => {
           <span>x</span>
         </Tip>,
       );
-      expect(html).toContain(`jv-tip jv-tip-${side}`);
+      expect(html).toContain(`stk-tip stk-tip-${side}`);
     }
   });
 
   it('keeps children interactive (wraps, does not replace them)', () => {
     const html = renderToStaticMarkup(
       <Tip text="Settings">
-        <button aria-label="Settings" className="jv-icon">
+        <button aria-label="Settings" className="stk-icon">
           S
         </button>
       </Tip>,
     );
     expect(html).toContain('aria-label="Settings"');
-    expect(html).toContain('class="jv-icon"');
+    expect(html).toContain('class="stk-icon"');
     expect(html).toContain('role="tooltip"');
     expect(html).toContain('>Settings</span>');
   });

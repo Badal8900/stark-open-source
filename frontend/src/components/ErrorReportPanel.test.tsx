@@ -26,6 +26,6 @@ describe('ErrorReportPanel', () => {
   // The HUD is always dark; the theme tokens the panel uses are not, so the panel
   // carries the class the page's own colours are scoped to.
   it('wears the HUD colour class', () => {
-    expect(show()).toContain('jv-error');
+    expect(show()).toContain('stk-error');
   });
 });

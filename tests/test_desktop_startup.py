@@ -8,7 +8,7 @@ import pytest
 
 from tests.clock_fakes import own_clock
 
-ultron_desktop = pytest.importorskip("ultron.ultron_desktop")
+stark_desktop = pytest.importorskip("stark.stark_desktop")
 
 
 class FakeProc:
@@ -38,14 +38,14 @@ def services(monkeypatch, tmp_path):
         server_started = any("serve" in c for c in state["spawned"])
         return port == 8000 and server_started and state["server_opens"]
 
-    monkeypatch.setattr(ultron_desktop, "HOME_DIR", tmp_path)
-    monkeypatch.setattr(ultron_desktop.subprocess, "Popen", popen)
-    monkeypatch.setattr(ultron_desktop, "_port_open", port_open)
-    monkeypatch.setattr(ultron_desktop, "_is_hud", lambda port: False)
-    monkeypatch.setattr(ultron_desktop, "_pick_port", lambda first, ours, env: first)
-    own_clock(monkeypatch, ultron_desktop, sleep=lambda s: None)
-    monkeypatch.setattr(ultron_desktop, "_uses_local_omniroute", lambda: True)
-    monkeypatch.setattr(ultron_desktop, "_CHILDREN", [])
+    monkeypatch.setattr(stark_desktop, "HOME_DIR", tmp_path)
+    monkeypatch.setattr(stark_desktop.subprocess, "Popen", popen)
+    monkeypatch.setattr(stark_desktop, "_port_open", port_open)
+    monkeypatch.setattr(stark_desktop, "_is_hud", lambda port: False)
+    monkeypatch.setattr(stark_desktop, "_pick_port", lambda first, ours, env: first)
+    own_clock(monkeypatch, stark_desktop, sleep=lambda s: None)
+    monkeypatch.setattr(stark_desktop, "_uses_local_omniroute", lambda: True)
+    monkeypatch.setattr(stark_desktop, "_CHILDREN", [])
     return state
 
 
@@ -54,9 +54,9 @@ def _spawned(state, word):
 
 
 def test_missing_omniroute_is_a_warning_not_a_crash(services, monkeypatch, caplog):
-    monkeypatch.setattr(ultron_desktop, "_omniroute_cmd", lambda: None)
-    with caplog.at_level(logging.WARNING, logger="ultron.desktop"):
-        problems = ultron_desktop.ensure_services()
+    monkeypatch.setattr(stark_desktop, "_omniroute_cmd", lambda: None)
+    with caplog.at_level(logging.WARNING, logger="stark.desktop"):
+        problems = stark_desktop.ensure_services()
     assert problems == ["No cloud brain set up: answering from the local model"]
     assert "OmniRoute isn't installed" in caplog.text
     assert not _spawned(services, "omniroute")
@@ -64,45 +64,45 @@ def test_missing_omniroute_is_a_warning_not_a_crash(services, monkeypatch, caplo
 
 
 def test_installed_omniroute_is_started(services, monkeypatch):
-    monkeypatch.setattr(ultron_desktop, "_omniroute_cmd", lambda: "omniroute.cmd")
-    assert ultron_desktop.ensure_services() == []
+    monkeypatch.setattr(stark_desktop, "_omniroute_cmd", lambda: "omniroute.cmd")
+    assert stark_desktop.ensure_services() == []
     assert services["spawned"][0] == ["omniroute.cmd", "--no-open"]
 
 
 def test_running_omniroute_is_not_started_again(services, monkeypatch):
-    monkeypatch.setattr(ultron_desktop, "_omniroute_cmd", lambda: "omniroute.cmd")
+    monkeypatch.setattr(stark_desktop, "_omniroute_cmd", lambda: "omniroute.cmd")
     services["omni_up"] = True
-    assert ultron_desktop.ensure_services() == []
+    assert stark_desktop.ensure_services() == []
     assert not _spawned(services, "omniroute")
 
 
 def test_omniroute_that_wont_launch_is_skipped(services, monkeypatch):
-    monkeypatch.setattr(ultron_desktop, "_omniroute_cmd", lambda: "omniroute.cmd")
+    monkeypatch.setattr(stark_desktop, "_omniroute_cmd", lambda: "omniroute.cmd")
     services["fail"] = "omniroute"
-    problems = ultron_desktop.ensure_services()
+    problems = stark_desktop.ensure_services()
     assert problems == ["OmniRoute didn't start: answering from the local model"]
     assert _spawned(services, "serve")  # the rest still starts
 
 
 def test_server_that_wont_launch_is_reported(services, monkeypatch, caplog):
-    monkeypatch.setattr(ultron_desktop, "_uses_local_omniroute", lambda: False)
-    services["fail"] = "ultron.cli"
-    with caplog.at_level(logging.ERROR, logger="ultron.desktop"):
-        problems = ultron_desktop.ensure_services()
+    monkeypatch.setattr(stark_desktop, "_uses_local_omniroute", lambda: False)
+    services["fail"] = "stark.cli"
+    with caplog.at_level(logging.ERROR, logger="stark.desktop"):
+        problems = stark_desktop.ensure_services()
     assert problems == ["The Stark server didn't start"]
     assert "Could not start the Stark server" in caplog.text
 
 
 def test_server_that_exits_is_reported_at_once(services, monkeypatch):
-    monkeypatch.setattr(ultron_desktop, "_uses_local_omniroute", lambda: False)
+    monkeypatch.setattr(stark_desktop, "_uses_local_omniroute", lambda: False)
     services.update(server_exit=1, server_opens=False)
-    problems = ultron_desktop.ensure_services()
+    problems = stark_desktop.ensure_services()
     assert problems == ["The Stark server stopped while starting"]
 
 
 def test_every_state_has_a_colour_tip_and_orb_look():
-    app = ultron_desktop.UltronApp
-    assert set(app.COLORS) == set(app.TIPS) == set(ultron_desktop.Widget.ALPHA)
+    app = stark_desktop.StarkApp
+    assert set(app.COLORS) == set(app.TIPS) == set(stark_desktop.Widget.ALPHA)
 
 
 def test_omniroute_cmd_is_npms_launcher_or_on_path(tmp_path, monkeypatch):
@@ -110,39 +110,39 @@ def test_omniroute_cmd_is_npms_launcher_or_on_path(tmp_path, monkeypatch):
     launcher_path = tmp_path / "npm" / "omniroute.cmd"
     launcher_path.write_text("")
     monkeypatch.setenv("APPDATA", str(tmp_path))
-    assert ultron_desktop._omniroute_cmd() == str(launcher_path)
+    assert stark_desktop._omniroute_cmd() == str(launcher_path)
     monkeypatch.delenv("APPDATA")
-    monkeypatch.setattr(ultron_desktop.shutil, "which", lambda name: None)
-    assert ultron_desktop._omniroute_cmd() is None
+    monkeypatch.setattr(stark_desktop.shutil, "which", lambda name: None)
+    assert stark_desktop._omniroute_cmd() is None
 
 
 def test_window_that_wont_launch_is_reported(services, monkeypatch):
-    monkeypatch.setattr(ultron_desktop, "_uses_local_omniroute", lambda: False)
+    monkeypatch.setattr(stark_desktop, "_uses_local_omniroute", lambda: False)
     services["fail"] = " gui"
-    assert ultron_desktop.ensure_services() == ["The Stark window (HUD) didn't start"]
+    assert stark_desktop.ensure_services() == ["The Stark window (HUD) didn't start"]
 
 
 def test_server_that_never_opens_its_port_is_reported(services, monkeypatch):
-    monkeypatch.setattr(ultron_desktop, "_uses_local_omniroute", lambda: False)
+    monkeypatch.setattr(stark_desktop, "_uses_local_omniroute", lambda: False)
     services["server_opens"] = False
-    problems = ultron_desktop.ensure_services()
+    problems = stark_desktop.ensure_services()
     assert problems == ["The Stark server didn't come up within 3 minutes"]
 
 
 def test_omniroute_that_never_opens_its_port_is_reported(services, monkeypatch):
-    monkeypatch.setattr(ultron_desktop, "_omniroute_cmd", lambda: "omniroute.cmd")
-    real_port_open = ultron_desktop._port_open
+    monkeypatch.setattr(stark_desktop, "_omniroute_cmd", lambda: "omniroute.cmd")
+    real_port_open = stark_desktop._port_open
     monkeypatch.setattr(
-        ultron_desktop,
+        stark_desktop,
         "_port_open",
         lambda port: port != 20128 and real_port_open(port),
     )
-    problems = ultron_desktop.ensure_services()
+    problems = stark_desktop.ensure_services()
     assert problems == ["OmniRoute didn't come up within 3 minutes"]
 
 
 class FakeApp:
-    """What UltronApp._boot uses: its state, notifications, ears and mouth."""
+    """What StarkApp._boot uses: its state, notifications, ears and mouth."""
 
     def __init__(self):
         self.states, self.notes, self.spoken = [], [], []
@@ -163,7 +163,7 @@ class FakeApp:
 
 @pytest.fixture
 def boot(monkeypatch):
-    """UltronApp._boot on a FakeApp, with services and threads faked."""
+    """StarkApp._boot on a FakeApp, with services and threads faked."""
     state = {"problems": [], "server_up": True, "started_threads": []}
 
     def ensure_services():
@@ -178,12 +178,12 @@ def boot(monkeypatch):
         def start(self):
             state["started_threads"].append(self.name)
 
-    monkeypatch.setattr(ultron_desktop, "API", "http://127.0.0.1:8000")
-    monkeypatch.setattr(ultron_desktop, "ensure_services", ensure_services)
-    monkeypatch.setattr(ultron_desktop, "_port_open", lambda port: state["server_up"])
-    monkeypatch.setattr(ultron_desktop.threading, "Thread", FakeThread)
+    monkeypatch.setattr(stark_desktop, "API", "http://127.0.0.1:8000")
+    monkeypatch.setattr(stark_desktop, "ensure_services", ensure_services)
+    monkeypatch.setattr(stark_desktop, "_port_open", lambda port: state["server_up"])
+    monkeypatch.setattr(stark_desktop.threading, "Thread", FakeThread)
     app = FakeApp()
-    state["run"] = lambda: ultron_desktop.UltronApp._boot(app)
+    state["run"] = lambda: stark_desktop.StarkApp._boot(app)
     state["app"] = app
     return state
 
@@ -192,8 +192,8 @@ def test_boot_goes_online_when_the_server_is_up(boot):
     boot["run"]()
     app = boot["app"]
     assert app.states == ["starting", "idle"] and app.notes == []
-    assert boot["started_threads"] == ["ultron-events", "ultron-ears"]
-    assert app.spoken == ["Stark online."]
+    assert boot["started_threads"] == ["stark-events", "stark-ears"]
+    assert app.spoken == ["जय श्री राम."]
 
 
 def test_boot_goes_online_and_says_what_is_missing(boot):
@@ -207,7 +207,7 @@ def test_boot_goes_online_and_says_what_is_missing(boot):
 
 def test_boot_without_a_server_stays_in_the_tray_and_says_why(boot, caplog):
     boot.update(problems=["The Stark server didn't start"], server_up=False)
-    with caplog.at_level(logging.ERROR, logger="ultron.desktop"):
+    with caplog.at_level(logging.ERROR, logger="stark.desktop"):
         boot["run"]()
     app = boot["app"]
     assert app.states == ["starting", "failed"]
@@ -239,10 +239,10 @@ def test_a_failed_notification_is_only_logged():
             raise OSError("no notification area")
 
     app = type("App", (), {"icon": BrokenIcon()})()
-    ultron_desktop.UltronApp.notify(app, "hello")  # no error
+    stark_desktop.StarkApp.notify(app, "hello")  # no error
 
 
 def test_the_failed_orb_uses_the_error_look():
     pytest.importorskip("PIL")
-    frames = ultron_desktop.orb_frames("failed", 16)
+    frames = stark_desktop.orb_frames("failed", 16)
     assert frames and frames[0].size == (16, 16)

@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/mobile-schema.json",
   "identifier": "default",
-  "description": "The Ultron HUD: core APIs and the phone own plugins",
+  "description": "The Stark HUD: core APIs and the phone own plugins",
   "windows": ["main"],
-  "permissions": ["core:default", "ultronvoice:default", "ultronbrain:default", "ultronpilot:default", "ultroncommand:default", "ultronupdate:default"]
+  "permissions": ["core:default", "starkvoice:default", "starkbrain:default", "starkpilot:default", "starkcommand:default", "starkupdate:default"]
 }

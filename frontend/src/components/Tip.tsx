@@ -16,7 +16,7 @@ export type TipSide = 'top' | 'bottom' | 'left' | 'right';
  *
  * Keyboard focus, not any focus: `:focus-within` also matches a mouse click, which
  * left the bubble hanging over the menu its button had just opened. The CSS uses
- * `:has(:focus-visible)` instead (see `.jv-tip` in UltronPage).
+ * `:has(:focus-visible)` instead (see `.stk-tip` in StarkPage).
  *
  * The wrapper is `inline-flex` so it can sit beside an icon, and the drawer restyles
  * it as a column so it can wrap a label's text *and* its field: focusing the field
@@ -62,7 +62,7 @@ export function Tip({
   );
   return (
     <span
-      className={`jv-tip jv-tip-${side}`}
+      className={`stk-tip stk-tip-${side}`}
       onMouseEnter={place}
       onFocusCapture={place}
     >
@@ -72,7 +72,7 @@ export function Tip({
           part of the field's name. It stays announced through aria-describedby,
           which reaches a referenced hidden node. */}
       <span
-        className="jv-tip-bubble"
+        className="stk-tip-bubble"
         role="tooltip"
         id={id}
         aria-hidden="true"

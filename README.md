@@ -8,13 +8,13 @@ for you, learns, and takes orders only from his owner.
 1. Install once, in this folder:
 
    ```
-   uv sync --extra desktop --extra voice --extra ultron-desktop --extra browser
+   uv sync --extra desktop --extra voice --extra stark-desktop --extra browser
    cd frontend
    npx -y npm@11.19.0 install
    ```
 
 2. Double-click `Start Stark.cmd`.
-3. Say "Stark" (or "Ultron", his backup name), or type in his window.
+3. He greets you with "Jay Shree Ram". Say "Stark", or type in his window.
 
 ## What he does
 
@@ -32,7 +32,7 @@ for you, learns, and takes orders only from his owner.
 
 ## Private files
 
-Keys, memory, the voiceprint and the owner key are kept in `~/.openjarvis`, never in this
+Keys, memory, the voiceprint and the owner key are kept in `~/.stark`, never in this
 repository. Never commit them.
 
 ## Copyright and licence
@@ -45,6 +45,5 @@ Everything is under the [Apache License 2.0](LICENSE).
 
 Stark is a modified version of [Open Ultron](https://github.com/codeWithNitish01/OpenUltron),
 which is based on [OpenJarvis](https://github.com/open-jarvis/OpenJarvis). Both are used
-under the [Apache License 2.0](LICENSE); see [NOTICE](NOTICE). The code package and some
-settings still use the name `ultron`. Ultron's own guide is in
+under the [Apache License 2.0](LICENSE); see [NOTICE](NOTICE). Open Ultron's own guide is in
 [docs/ORIGINAL-README.md](docs/ORIGINAL-README.md).

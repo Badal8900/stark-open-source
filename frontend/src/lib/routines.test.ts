@@ -16,7 +16,7 @@ beforeEach(() => {
   vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) });
   phone.ran = [];
 });
-const routines = () => JSON.parse(kept.get('ultron.phone.routines') ?? '[]');
+const routines = () => JSON.parse(kept.get('stark.phone.routines') ?? '[]');
 const actions = () => phone.ran.map((c) => c.action);
 
 it.each([
@@ -97,8 +97,8 @@ it.each([
 });
 
 it('starts empty when what was kept is broken', async () => {
-  kept.set('ultron.phone.routines', '{oops');
+  kept.set('stark.phone.routines', '{oops');
   expect(await routineCommand('my routines')).toMatch(/no routines yet/);
-  kept.set('ultron.phone.routines', '[{"say":"x"},5,null]');
+  kept.set('stark.phone.routines', '[{"say":"x"},5,null]');
   expect(await routineCommand('my routines')).toMatch(/no routines yet/);
 });

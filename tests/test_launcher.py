@@ -11,7 +11,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from ultron import first_run, launcher
+from stark import first_run, launcher
 
 
 @pytest.fixture(autouse=True)
@@ -33,17 +33,17 @@ def texts(checks):
 
 
 def test_provider_without_its_key_warns():
-    found = launcher.check_ai({"ULTRON_PROVIDER": "nvidia"})
+    found = launcher.check_ai({"STARK_PROVIDER": "nvidia"})
     assert (False, "NVIDIA_API_KEY is empty: cloud answers will fail") in texts(found)
 
 
 def test_provider_with_its_key_is_fine():
-    found = launcher.check_ai({"ULTRON_PROVIDER": "nvidia", "NVIDIA_API_KEY": "k"})
+    found = launcher.check_ai({"STARK_PROVIDER": "nvidia", "NVIDIA_API_KEY": "k"})
     assert all(c.ok for c in found)
 
 
 def test_unknown_provider_warns():
-    assert not launcher.check_ai({"ULTRON_PROVIDER": "nope"})[0].ok
+    assert not launcher.check_ai({"STARK_PROVIDER": "nope"})[0].ok
 
 
 def test_no_provider_and_no_omniroute_means_local_only(monkeypatch):
@@ -80,7 +80,7 @@ def test_saved_ollama_and_models_are_checked(ollama):
     keys = {
         "OLLAMA_HOST": "http://192.168.1.20:11434",
         "OMNIROUTE_LOCAL_FALLBACK": "coder:7b",
-        "ULTRON_VISION_MODEL": "qwen3.5:2b",
+        "STARK_VISION_MODEL": "qwen3.5:2b",
     }
     assert texts(launcher.check_local(keys)) == [
         (True, "Ollama at http://192.168.1.20:11434"),
@@ -117,7 +117,7 @@ class Proc:
 
 
 def line(level, msg):
-    return f"2026-12-20 20:00:00,000 {level} ultron.desktop: {msg}\n"
+    return f"2026-12-20 20:00:00,000 {level} stark.desktop: {msg}\n"
 
 
 def test_follow_succeeds_once_the_server_and_mic_are_up(tmp_path, monkeypatch):
@@ -161,8 +161,8 @@ def test_say_prints_a_line(capsys):
 
 
 def test_custom_provider_without_its_address_warns():
-    found = launcher.check_ai({"ULTRON_PROVIDER": "custom", "ULTRON_API_KEY": "k"})
-    assert (False, "ULTRON_API_BASE is empty for 'custom'") in texts(found)
+    found = launcher.check_ai({"STARK_PROVIDER": "custom", "STARK_CUSTOM_API_KEY": "k"})
+    assert (False, "STARK_API_BASE is empty for 'custom'") in texts(found)
 
 
 def test_installed_omniroute_is_the_ai_without_a_provider(monkeypatch):
@@ -222,11 +222,11 @@ class FakeProcess:
         self.terminated = True
 
 
-def test_desktop_processes_are_only_ultrons_app_and_not_this_launcher(monkeypatch):
+def test_desktop_processes_are_only_starks_app_and_not_this_launcher(monkeypatch):
     import psutil
 
-    tray = FakeProcess(11, ["pythonw", "-m", "ultron.ultron_desktop", "--open"])
-    this_launcher = FakeProcess(launcher.os.getpid(), ["x", "ultron.ultron_desktop"])
+    tray = FakeProcess(11, ["pythonw", "-m", "stark.stark_desktop", "--open"])
+    this_launcher = FakeProcess(launcher.os.getpid(), ["x", "stark.stark_desktop"])
     other_app = FakeProcess(12, ["notepad.exe"])
     no_cmdline = FakeProcess(13, None)
     monkeypatch.setattr(
@@ -248,7 +248,7 @@ def test_desktop_processes_reads_the_command_line_itself(monkeypatch):
     import psutil
 
     asked = []
-    tray = FakeProcess(31, ["pythonw", "-m", "ultron.ultron_desktop"])
+    tray = FakeProcess(31, ["pythonw", "-m", "stark.stark_desktop"])
 
     def fake_process_iter(*attrs, **kwargs):
         asked.append((attrs, kwargs))
@@ -265,7 +265,7 @@ def test_desktop_processes_skips_a_process_whose_command_line_is_refused(
     """Windows refuses a protected process's command line: OSError [WinError 299]."""
     import psutil
 
-    tray = FakeProcess(41, ["pythonw", "-m", "ultron.ultron_desktop", "--open"])
+    tray = FakeProcess(41, ["pythonw", "-m", "stark.stark_desktop", "--open"])
 
     class Protected(FakeProcess):
         def cmdline(self):
@@ -287,7 +287,7 @@ def test_stop_ends_each_copy_and_its_children(monkeypatch):
     import psutil
 
     child = FakeProcess(2, ["vite"])
-    tray = FakeProcess(1, ["ultron.ultron_desktop"], children=[child])
+    tray = FakeProcess(1, ["stark.stark_desktop"], children=[child])
     waited = []
     monkeypatch.setattr(
         psutil, "wait_procs", lambda procs, timeout: waited.extend(procs)
@@ -304,7 +304,7 @@ def test_stop_skips_a_copy_that_already_exited(monkeypatch):
             raise psutil.NoSuchProcess(self.pid)
 
     monkeypatch.setattr(psutil, "wait_procs", lambda procs, timeout: None)
-    launcher.stop([ExitedProcess(1, ["ultron.ultron_desktop"])])  # no error
+    launcher.stop([ExitedProcess(1, ["stark.stark_desktop"])])  # no error
 
 
 def test_listening_ports_finds_an_open_port_quickly():
@@ -334,7 +334,7 @@ def test_server_up_asks_only_listening_ports(monkeypatch):
     def fake_get(url, timeout):
         asked_urls.append(url)
         if ":8001/" in url:
-            raise launcher.httpx.ConnectError("not ultron")
+            raise launcher.httpx.ConnectError("not stark")
         return Health()
 
     monkeypatch.setattr(launcher.httpx, "get", fake_get)
@@ -362,7 +362,7 @@ def clock(monkeypatch):
 def test_wait_for_start_waits_for_a_copy_that_is_starting(clock, monkeypatch):
     answers = iter([False, False, True])
     monkeypatch.setattr(launcher, "server_up", lambda: next(answers))
-    starting = FakeProcess(1, ["ultron.ultron_desktop"], started=clock["s"] - 5)
+    starting = FakeProcess(1, ["stark.stark_desktop"], started=clock["s"] - 5)
     assert launcher.wait_for_start([starting]) is True
 
 
@@ -410,7 +410,7 @@ def test_start_app_runs_the_desktop_app_hidden_and_detached(monkeypatch):
     )
     launcher.start_app()
     ((cmd, kw),) = started_commands
-    assert cmd[1:] == ["-m", "ultron.ultron_desktop", "--open"]
+    assert cmd[1:] == ["-m", "stark.stark_desktop", "--open"]
     assert kw["stdin"] is launcher.subprocess.DEVNULL
 
 
@@ -554,7 +554,7 @@ def start(monkeypatch, tmp_path):
     return state
 
 
-def test_main_starts_ultron(start, printed):
+def test_main_starts_stark(start, printed):
     assert launcher.main([]) == 0
     assert start["app_starts"] == 1
     assert printed[-2].startswith("[OK] Stark is running")
@@ -628,8 +628,8 @@ def test_main_reports_a_failed_start_with_the_log(start, tmp_path, printed):
     assert "Stark didn't start." in printed[-2]
 
 
-def test_start_ultron_cmd_runs_the_module(monkeypatch, tmp_path):
-    """`python -m ultron.launcher` is what Start Stark.cmd runs."""
+def test_start_stark_cmd_runs_the_module(monkeypatch, tmp_path):
+    """`python -m stark.launcher` is what Start Stark.cmd runs."""
     import runpy
     import warnings
 
@@ -641,7 +641,7 @@ def test_start_ultron_cmd_runs_the_module(monkeypatch, tmp_path):
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)  # already imported: expected
         with pytest.raises(SystemExit) as exit_info:
-            runpy.run_module("ultron.launcher", run_name="__main__")
+            runpy.run_module("stark.launcher", run_name="__main__")
     assert exit_info.value.code == 0
 
 
@@ -813,15 +813,15 @@ def test_a_profile_called_anything_is_written_as_it_is(
         "_shell_folder",
         {"Programs": programs, "Desktop": desktop}.get,
     )
-    monkeypatch.setattr(launcher, "ROOT", home / "Ultron")
-    (home / "Ultron").mkdir()
-    (home / "Ultron" / launcher.TARGET_NAME).write_text("@echo off\n", encoding="utf-8")
+    monkeypatch.setattr(launcher, "ROOT", home / "Stark")
+    (home / "Stark").mkdir()
+    (home / "Stark" / launcher.TARGET_NAME).write_text("@echo off\n", encoding="utf-8")
 
     made = launcher.install_shortcuts()
 
     assert made == [programs / "Stark.lnk", desktop / "Stark.lnk"]
-    assert com["path"] == str(home / "Ultron" / launcher.TARGET_NAME)
-    assert com["workdir"] == str(home / "Ultron")
+    assert com["path"] == str(home / "Stark" / launcher.TARGET_NAME)
+    assert com["workdir"] == str(home / "Stark")
     assert com["description"] == launcher.SHORTCUT_DESCRIPTION
     assert com["saved"] == str(desktop / "Stark.lnk")
     assert com["remember"] is True
@@ -927,9 +927,9 @@ def test_without_windows_the_reason_is_windows(profile):
 
 
 def test_the_flag_makes_the_shortcuts_and_starts_nothing(profile, written, monkeypatch):
-    """--shortcut is a setup action on its own: it must not start a second Ultron."""
+    """--shortcut is a setup action on its own: it must not start a second Stark."""
     monkeypatch.setattr(
-        launcher, "start_app", lambda: pytest.fail("--shortcut must not start Ultron")
+        launcher, "start_app", lambda: pytest.fail("--shortcut must not start Stark")
     )
     lines = []
     monkeypatch.setattr(launcher, "say", lines.append)

@@ -5,8 +5,8 @@ from unittest.mock import Mock, patch
 import httpx
 import pytest
 
+from stark.connectors import gmail
 from tests.clock_fakes import own_clock
-from ultron.connectors import gmail
 
 
 def _response(status, reason=None):

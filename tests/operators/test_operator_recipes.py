@@ -4,12 +4,12 @@ from pathlib import Path
 
 import pytest
 
-from ultron.operators.loader import load_operator
+from stark.operators.loader import load_operator
 
 _OPERATORS_DIR = (
     Path(__file__).parent.parent.parent
     / "src"
-    / "ultron"
+    / "stark"
     / "recipes"
     / "data"
     / "operators"

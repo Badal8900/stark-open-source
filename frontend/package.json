@@ -1,8 +1,8 @@
 {
-  "name": "ultron-chat",
+  "name": "stark-chat",
   "private": true,
   "version": "1.0.1",
-  "author": "Nitish",
+  "author": "Badal",
   "type": "module",
   "packageManager": "npm@11.19.0",
   "engines": {
