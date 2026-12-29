@@ -2953,14 +2953,14 @@ const CSS = `
 .stk-drawer label,.stk-drawer fieldset{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;border:0;font-size:14px;color:var(--muted)}
 .stk-drawer legend{margin-bottom:8px}
 .stk-drawer output{float:right;color:var(--text)}
-.stk-drawer select,.stk-drawer label>input:not([type]){height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:#170d26;color:var(--text);font-size:15px}
+.stk-drawer select,.stk-drawer label>input:is(:not([type]),[type=email],[type=password]){height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:#170d26;color:var(--text);font-size:15px}
 .stk-drawer input[type=range]{accent-color:var(--acc);height:28px}
 .stk-check{flex-direction:row!important;align-items:center;gap:12px!important;min-height:44px;color:var(--text)!important}
 .stk-check input{width:20px;height:20px;accent-color:var(--acc)}
 .stk-swatches{display:flex;gap:12px}
 .stk-swatches button{width:44px;height:44px;border-radius:50%;border:2px solid transparent;background:var(--sw);cursor:pointer;box-shadow:0 0 12px color-mix(in srgb,var(--sw) 50%,transparent)}
 .stk-swatches button.on{border-color:#fff}
-.stk-reset{height:44px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--muted);cursor:pointer}
+.stk-reset{height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--muted);cursor:pointer}
 .stk-reset:hover{color:var(--text);border-color:var(--acc)}
 .stk-tour-scrim{justify-content:center;align-items:center;z-index:20;background:rgba(0,0,0,.6)}
 .stk-tour{width:min(560px,calc(100% - 32px));max-height:calc(100% - 48px);overflow-y:auto;gap:12px;padding:24px 28px;font-size:15px;line-height:1.55;color:var(--text)}

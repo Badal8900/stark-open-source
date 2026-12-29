@@ -352,7 +352,7 @@ def _creds() -> tuple[str, str]:
     pw = os.environ.get("GMAIL_APP_PASSWORD", "").replace(" ", "").strip()
     if not addr or not pw:
         raise RuntimeError(
-            "Gmail is not set up: add GMAIL_ADDRESS and GMAIL_APP_PASSWORD to cloud-keys.env"
+            "Gmail isn't connected yet. The user connects it in my window: Settings, Connections."
         )
     return addr, pw
 

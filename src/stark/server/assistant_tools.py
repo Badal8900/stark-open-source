@@ -395,7 +395,8 @@ def _calendar() -> Any:
     url = os.environ.get("GOOGLE_CALENDAR_ICS", "").strip()
     if not url.startswith("https://"):
         raise RuntimeError(
-            "Calendar isn't connected yet: add GOOGLE_CALENDAR_ICS (the secret iCal address) to cloud-keys.env"
+            "The calendar isn't connected yet. That is optional: it needs GOOGLE_CALENDAR_ICS (the "
+            "secret iCal address) in cloud-keys.env."
         )
     if time.time() - _CAL_CACHE["at"] > 300:
         r = httpx.get(url, timeout=20, follow_redirects=True)
