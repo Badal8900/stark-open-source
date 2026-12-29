@@ -621,6 +621,39 @@ def get_weather(location: str) -> dict[str, Any]:
 _SEARCH_ENGINES = ("yandex", "yahoo", "google", "bing", "auto")
 
 
+_NEWS_Q = re.compile(r"\b(news|headlines?|khabar|khabrein|samachar)\b|समाचार|खबर", re.I)
+_NEWS_FILLER = re.compile(
+    r"\b(what|whats|is|are|the|a|any|tell|me|give|show|latest|top|today\'?s?|recent|"
+    r"news|headlines?|stories|story|about|on|of|from|please|right|now)\b|\'s\b|[?.!]",
+    re.I,
+)
+
+
+def _news(query: str) -> list[dict[str, str]]:
+    """Dated stories, newest first: a plain search answers "latest news" with old pages."""
+    from ddgs import DDGS
+
+    topic = " ".join(_NEWS_FILLER.sub(" ", query).split())
+    try:
+        found = DDGS(timeout=4).news(
+            f"{topic} news" if topic else "India top news today",
+            timelimit="w",
+            max_results=8,
+        )
+    except Exception:  # nothing found, or the engines are down: a plain search then
+        return []
+    found = sorted(found or [], key=lambda r: str(r.get("date") or ""), reverse=True)
+    return [
+        {
+            "date": str(r.get("date") or "")[:10],
+            "title": r.get("title", ""),
+            "link": r.get("url", ""),
+            "snippet": (r.get("body") or "")[:300],
+        }
+        for r in found[:6]
+    ]
+
+
 def web_search(query: str) -> list[dict[str, str]]:
     from concurrent.futures import ThreadPoolExecutor, as_completed
     from concurrent.futures import TimeoutError as Timeout
@@ -630,6 +663,8 @@ def web_search(query: str) -> list[dict[str, str]]:
     query = str(query or "").strip()[:200]
     if not query:
         return []
+    if _NEWS_Q.search(query) and (dated := _news(query)):
+        return dated
     pool = ThreadPoolExecutor(len(_SEARCH_ENGINES))
     jobs = [
         pool.submit(DDGS().text, query, max_results=5, backend=be)
@@ -1340,11 +1375,16 @@ _NO_SIGNATURE = {"google": {"thought_signature": "skip_thought_signature_validat
 
 
 def _signed(url: str, messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The messages, with every tool call signed when they go to Google."""
+    """The messages as Google needs them: every tool call signed, and one system
+    message. Of several it obeys only the last and silently drops the rest: the rules,
+    the date, the memories and the live data (measured 2026-12-29)."""
     if urlparse(url).hostname != "generativelanguage.googleapis.com":
         return messages
-    out = []
+    rules = [m["content"] for m in messages if m.get("role") == "system"]
+    out = [{"role": "system", "content": "\n\n".join(rules)}] if rules else []
     for m in messages:
+        if m.get("role") == "system":
+            continue
         calls = m.get("tool_calls")
         if calls and not calls[0].get("extra_content"):
             first = {**calls[0], "extra_content": _NO_SIGNATURE}
@@ -2111,7 +2151,8 @@ _INSTANT: list[tuple[re.Pattern[str], Any]] = [
     (
         re.compile(
             r"(so |and |tell me )?(who|which person) (is your (creator|maker|father|dad)"
-            r"|(has )?(made|created|built|developed|designed) you)( stark)?[?.! ]*",
+            r"|(has )?(made|created|built|developed|designed) you)( stark)?"
+            r"( and (what(\'s| is) your name|who are you))?[?.! ]*",
             re.I,
         ),
         lambda m: _STORY,

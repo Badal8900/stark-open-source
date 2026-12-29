@@ -406,3 +406,16 @@ def test_the_message_says_why_the_provider_failed(monkeypatch, exc, why):
     monkeypatch.setenv("STARK_PROVIDER", "nvidia")  # (#342)
     said = stark_brain._why_no_brain(exc, {"Authorization": "Bearer k"})
     assert "can't reach my AI brain (nvidia)" in said and why in said
+
+
+def test_google_gets_every_rule_in_one_message():
+    """Gemini obeys only the last system message, so the others must not stay apart."""
+    talk = [
+        {"role": "system", "content": "rules"},
+        {"role": "system", "content": "persona"},
+        {"role": "user", "content": "hi"},
+        {"role": "system", "content": "live data"},
+    ]
+    sent = stark_brain._signed(GOOGLE, talk)
+    assert [m["role"] for m in sent] == ["system", "user"]
+    assert sent[0]["content"] == "rules\n\npersona\n\nlive data"

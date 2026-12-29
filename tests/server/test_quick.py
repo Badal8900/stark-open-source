@@ -114,3 +114,40 @@ def test_the_brain_is_warmed_up_once(monkeypatch):
 def test_a_server_on_this_pc_is_not_waited_for():
     assert stark_brain._knock("http://127.0.0.1:20128/v1") < 1
     assert stark_brain._knock("https://openrouter.ai/api") == 2.0
+
+
+def test_a_timer_asked_for_with_something_else_is_set():
+    import re
+
+    from stark import languages
+
+    asked = re.compile(rf"\b({languages.phrases('remind')})\b", re.I)
+    assert asked.search(
+        "Set a timer for 9 minutes and tell me the capital of Australia"
+    )
+    assert not asked.search("Tell me the capital of Australia")
+
+
+def test_news_questions_get_dated_stories_newest_first(monkeypatch):
+    import ddgs
+
+    from stark.server import stark_brain
+
+    asked = []
+
+    class Fake:
+        def __init__(self, *a, **k): ...
+
+        def news(self, query, **k):
+            asked.append(query)
+            return [
+                {"date": "2026-12-20T01:00", "title": "old", "url": "u1", "body": "b"},
+                {"date": "2026-12-28T01:00", "title": "new", "url": "u2", "body": "b"},
+            ]
+
+    monkeypatch.setattr(ddgs, "DDGS", Fake)
+    hits = stark_brain.web_search("What is the latest news about ISRO?")
+    assert asked == ["ISRO news"]
+    assert [h["title"] for h in hits] == ["new", "old"]
+    stark_brain.web_search("What are the top news stories today?")
+    assert asked[-1] == "India top news today"
