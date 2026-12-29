@@ -362,7 +362,12 @@ def _scheduler() -> None:
 
 
 def _warm_vision() -> None:
-    """Load the local model now so the first screen read (and cloud fallback) is fast."""
+    """Load the local model now so the first screen read is fast. Not with a cloud brain:
+    the graphics card is then used for hearing."""
+    from stark.server import stark_brain
+
+    if not stark_brain._only_local():
+        return
     try:
         httpx.post(
             f"{LOCAL_URL}/api/generate",
@@ -487,6 +492,9 @@ def read_screen(question: str, monitor: int = 0) -> str:
     img.thumbnail((896, 896))
     buf = io.BytesIO()
     img.convert("RGB").save(buf, "JPEG", quality=70)
+    from stark.speech.faster_whisper import make_room
+
+    make_room()
     r = httpx.post(
         f"{LOCAL_URL}/api/chat",
         timeout=180,

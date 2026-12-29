@@ -194,6 +194,29 @@ def _uses_local_omniroute() -> bool:
     return url.hostname in ("127.0.0.1", "localhost", "::1") and url.port == 20128
 
 
+def _server_heard(audio: np.ndarray, lang: str) -> str:
+    """What the server's big model on the graphics card heard; "" when there is none
+    (or it wasn't the owner), and this app's own small one is asked instead."""
+    if lang not in ("en", "hi"):
+        return ""
+    try:
+        health = httpx.get(f"{API}/v1/speech/health", timeout=2)
+        if not health.is_success or not health.json().get("gpu"):
+            return ""
+        from stark.stark_voice import wav_bytes
+
+        r = httpx.post(
+            f"{API}/v1/speech/transcribe",
+            files={"file": ("said.wav", wav_bytes(audio, SR), "audio/wav")},
+            data={"language": lang},
+            headers=owner_lock.headers(),
+            timeout=12,
+        )
+        return r.json().get("text", "").strip() if r.is_success else ""
+    except (httpx.HTTPError, ValueError):
+        return ""
+
+
 def _stt_language() -> str:
     from stark import stark_voice
 
@@ -952,18 +975,23 @@ class Ears:
         ):  # no internet for the first download: English is better than deaf
             log.warning("Couldn't load the ears for %s", lang, exc_info=True)
             ears, lang = stt, "en"
-        segs, _ = ears.transcribe(
-            audio,
-            language=lang,
-            beam_size=5,
-            vad_filter=True,
-            initial_prompt=_STT_HINTS if lang == "en" else _APP_HINTS.get(lang),
-            condition_on_previous_text=lang == "en",
-            # no second tries: on Gujarati they can loop for a minute
-            temperature=[0.0, 0.2, 0.4, 0.6, 0.8, 1.0] if lang == "en" else 0.0,
-            hotwords=os.environ.get("STARK_STT_HOTWORDS", "").strip() or None,
+        text = _server_heard(audio, lang)
+        segs, _ = (
+            ([], None)
+            if text
+            else ears.transcribe(
+                audio,
+                language=lang,
+                beam_size=5,
+                vad_filter=True,
+                initial_prompt=_STT_HINTS if lang == "en" else _APP_HINTS.get(lang),
+                condition_on_previous_text=lang == "en",
+                # no second tries: on Gujarati they can loop for a minute
+                temperature=[0.0, 0.2, 0.4, 0.6, 0.8, 1.0] if lang == "en" else 0.0,
+                hotwords=os.environ.get("STARK_STT_HOTWORDS", "").strip() or None,
+            )
         )
-        text = " ".join(seg.text for seg in segs).strip()
+        text = text or " ".join(seg.text for seg in segs).strip()
         from stark.stark_voice import plain_answer
 
         text = plain_answer(_WAKE_LOCAL.sub("", _WAKE_PREFIX.sub("", text)).strip())

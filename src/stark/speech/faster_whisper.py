@@ -5,8 +5,13 @@ from __future__ import annotations
 import logging
 import os
 import platform
+import shutil
 import sys
 import tempfile
+import threading
+import time
+import weakref
+from pathlib import Path
 from typing import List, Optional
 
 from stark.core.registry import SpeechRegistry
@@ -34,6 +39,52 @@ _CUDA_ERROR_MARKERS = ("cublas", "cudnn", "cuda")
 _GPU_DEVICES = ("auto", "cuda", "gpu")
 
 
+#: Too slow without a graphics card: the CPU gets this one instead.
+_CPU_SIZE = "base"
+#: Leave the graphics card to the local brain after this long without a word.
+_IDLE_S = 15 * 60
+
+
+#: The local brain and the big model don't both fit on a 4 GB card.
+_BRAIN_S = 15 * 60
+_brain = {"until": 0.0}
+_live: weakref.WeakSet[FasterWhisperBackend] = weakref.WeakSet()
+
+
+def make_room() -> None:
+    """The local brain is about to answer: give it the graphics card for a while."""
+    _brain["until"] = time.monotonic() + _BRAIN_S
+    for ears in list(_live):
+        if ears.on_card():
+            ears._rest()
+
+
+def _is_big(size: str) -> bool:
+    return size.startswith(("large", "medium", "turbo", "distil-large"))
+
+
+def _find_cuda() -> bool:
+    """Windows: make NVIDIA's cublas64_12.dll loadable. True when it was found.
+
+    Ollama ships it, so most PCs with a card already have it. STARK_CUDA_DIR names
+    another folder."""
+    if sys.platform != "win32":
+        return False
+    ollama = shutil.which("ollama")
+    local = os.environ.get("LOCALAPPDATA", "")
+    homes = [
+        os.environ.get("STARK_CUDA_DIR", ""),
+        Path(ollama).parent / "lib/ollama/cuda_v12" if ollama else "",
+        Path(local) / "Programs/Ollama/lib/ollama/cuda_v12" if local else "",
+    ]
+    for home in homes:
+        if home and (Path(home) / "cublas64_12.dll").exists():
+            if str(home) not in os.environ.get("PATH", ""):
+                os.environ["PATH"] = f"{home}{os.pathsep}{os.environ.get('PATH', '')}"
+            return True
+    return False
+
+
 def _is_cuda_error(exc: BaseException) -> bool:
     """Whether *exc* is about the CUDA runtime rather than the audio."""
     message = str(exc).lower()
@@ -51,7 +102,17 @@ class FasterWhisperBackend(SpeechBackend):
         model_size: str = "base",
         device: str = "auto",
         compute_type: str = "float16",
+        language: str = "",
     ) -> None:
+        self._language = (
+            language  # expected when the caller names none; "" = work it out
+        )
+        self._lock = threading.RLock()
+        self._idle: Optional[threading.Timer] = None
+        self._small: Optional[FasterWhisperBackend] = None
+        _live.add(self)
+        if _is_big(model_size) and device != "cpu":
+            _find_cuda()
         self._model_size = model_size
         self._device = device
         self._compute_type = compute_type
@@ -100,7 +161,41 @@ class FasterWhisperBackend(SpeechBackend):
         """Whether the configured device may resolve to a GPU."""
         return self._device in _GPU_DEVICES
 
+    def on_gpu(self) -> bool:
+        """The big model is on the graphics card, or can be right now."""
+        return self.on_card() and time.monotonic() >= _brain["until"]
+
+    def on_card(self) -> bool:
+        """This PC can run the big model on its graphics card."""
+        if not (_is_big(self._model_size) and self._on_gpu()) or ctranslate2 is None:
+            return False
+        try:
+            return ctranslate2.get_cuda_device_count() > 0
+        except Exception:
+            return False
+
+    def warm(self) -> None:
+        """Load it now (about 8 s), before the first sentence needs it."""
+        with self._lock:
+            self._ensure_model()
+            self._rest_later()
+
+    def _rest_later(self) -> None:
+        if not self.on_gpu():
+            return
+        if self._idle:
+            self._idle.cancel()
+        self._idle = threading.Timer(_IDLE_S, self._rest)
+        self._idle.daemon = True
+        self._idle.start()
+
+    def _rest(self) -> None:
+        with self._lock:
+            self._model = None
+
     def _load_model(self, device: str, compute_type: str) -> WhisperModel:
+        if device == "cpu" and _is_big(self._model_size):
+            self._model_size = _CPU_SIZE
         return WhisperModel(
             self._model_size,
             device=device,
@@ -149,6 +244,21 @@ class FasterWhisperBackend(SpeechBackend):
         language: Optional[str] = None,
     ) -> TranscriptionResult:
         """Transcribe audio bytes using Faster-Whisper."""
+        if self.on_card() and not self.on_gpu():  # the local brain has the card
+            if self._small is None:
+                self._small = FasterWhisperBackend(
+                    _CPU_SIZE, "cpu", "int8", self._language
+                )
+            return self._small.transcribe(audio, format=format, language=language)
+        with self._lock:
+            try:
+                return self._transcribe(audio, format, language or self._language)
+            finally:
+                self._rest_later()
+
+    def _transcribe(
+        self, audio: bytes, format: str, language: Optional[str]
+    ) -> TranscriptionResult:
         try:
             model = self._ensure_model()
 
@@ -167,6 +277,13 @@ class FasterWhisperBackend(SpeechBackend):
                     kwargs["language"] = language
                 if hotwords := os.environ.get("STARK_STT_HOTWORDS", "").strip():
                     kwargs["hotwords"] = hotwords  # names Whisper mishears
+                elif _is_big(self._model_size) and language in ("en", None, ""):
+                    from stark.speech import words
+
+                    kwargs["hotwords"] = words.hints()
+                if _is_big(self._model_size):
+                    kwargs["vad_filter"] = True  # silence makes it invent words
+                    kwargs["condition_on_previous_text"] = False
 
                 try:
                     segments_iter, info = model.transcribe(tmp.name, **kwargs)

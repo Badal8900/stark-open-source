@@ -309,3 +309,58 @@ def test_faster_whisper_does_not_retry_on_cpu_when_already_on_cpu():
             backend.transcribe(b"fake audio bytes")
 
     assert mock_model.transcribe.call_count == 1
+
+
+def test_without_a_graphics_card_the_big_model_becomes_the_small_one(monkeypatch):
+    """The big one takes many seconds a sentence on a CPU."""
+    from unittest.mock import MagicMock
+
+    from stark.speech import faster_whisper as fw
+
+    made = MagicMock(
+        side_effect=[RuntimeError("Library cublas64_12.dll is not found"), MagicMock()]
+    )
+    monkeypatch.setattr(fw, "WhisperModel", made)
+    monkeypatch.setattr(fw, "ctranslate2", None)
+    ears = fw.FasterWhisperBackend("large-v3", "auto", "int8_float16")
+    ears._ensure_model()
+    assert [c.args[0] for c in made.call_args_list] == ["large-v3", "base"]
+    assert not ears.on_gpu()
+
+
+def test_the_big_model_hears_with_the_owners_words_and_skips_silence(monkeypatch):
+    from unittest.mock import MagicMock
+
+    from stark.speech import faster_whisper as fw
+
+    model = MagicMock()
+    model.transcribe.return_value = (iter([]), MagicMock(language="en", duration=1.0))
+    monkeypatch.setitem(fw._brain, "until", 0.0)
+    monkeypatch.delenv("STARK_STT_HOTWORDS", raising=False)
+    ears = fw.FasterWhisperBackend("large-v3", "cuda", language="en")
+    monkeypatch.setattr(ears, "_ensure_model", lambda: model)
+    monkeypatch.setattr(ears, "_rest_later", lambda: None)
+    ears.transcribe(b"x")
+    sent = model.transcribe.call_args.kwargs
+    assert (
+        "kholo" in sent["hotwords"] and sent["vad_filter"] and sent["language"] == "en"
+    )
+
+
+def test_the_local_brain_gets_the_graphics_card(monkeypatch):
+    """Both don't fit: hearing took 5 s and the brain ran at a quarter of its speed."""
+    from unittest.mock import MagicMock
+
+    from stark.speech import faster_whisper as fw
+
+    monkeypatch.setitem(fw._brain, "until", 0.0)
+    monkeypatch.setattr(fw, "ctranslate2", MagicMock(get_cuda_device_count=lambda: 1))
+    ears = fw.FasterWhisperBackend("large-v3", "cuda")
+    ears._model = MagicMock()
+    small = MagicMock()
+    ears._small = small
+    assert ears.on_gpu()
+    fw.make_room()
+    assert ears._model is None and not ears.on_gpu()
+    ears.transcribe(b"x")
+    small.transcribe.assert_called_once()

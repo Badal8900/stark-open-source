@@ -142,20 +142,61 @@ def _pc(text: str) -> str | None:
 
 
 def _open(name: str, said: str, run: Run) -> str | None:
+    from stark.server import done_words
     from stark.server import pc_control as pc
 
     name = re.sub(r"^(the|my)\s+|\s+(app|website|site)$", "", name.strip(), flags=re.I)
     if name.lower() in pc._ALIASES or name.lower() in pc._start_menu_shortcuts():
-        return run("open_app", {"name": name}, said)
+        out = run("open_app", {"name": name}, said)
+        return done_words.said(out) or out
     if url := pc.site_for(name):
-        return run("open_website", {"url_or_search": url}, said)
+        out = run("open_website", {"url_or_search": url}, said)
+        return done_words.said(out) or out
     return None
+
+
+_SUM = re.compile(
+    r"(?:what(?:'s| is)|how much is|calculate)?\s*(\d[\d,]*(?:\.\d+)?)\s*"
+    r"(percent of|% of|plus|\+|minus|-|times|x|into|multiplied by|\*|divided by|/)\s*"
+    r"(\d[\d,]*(?:\.\d+)?)",
+    re.I,
+)
+
+
+def _sum(text: str) -> str | None:
+    if not (m := _SUM.fullmatch(text)):
+        return None
+    from decimal import Decimal
+
+    a, b, op = (
+        Decimal(m[1].replace(",", "")),
+        Decimal(m[3].replace(",", "")),
+        m[2].lower(),
+    )
+    if op.endswith("of"):
+        n = a * b / 100
+    elif op in ("plus", "+"):
+        n = a + b
+    elif op in ("minus", "-"):
+        n = a - b
+    elif op in ("divided by", "/"):
+        if not b:
+            return "You can't divide by zero, bro."
+        n = a / b
+    else:
+        n = a * b
+    shown = f"{n:,.2f}".rstrip("0").rstrip(".")
+    return f"{'' if n == Decimal(shown.replace(',', '')) else 'About '}{shown}."
 
 
 def answer(text: str, said: str, run: Run) -> str | None:
     """Do it and say so, or None when this isn't one of these."""
+    from stark.server import done_words
     from stark.server import pc_control as pc
 
+    # as Whisper writes them: "YouTube, kholo", "Chrome ban karo"
+    text = re.sub(r",\s*(?=(kholo|khol do|band?|chalu)\b)", " ", text, flags=re.I)
+    text = re.sub(r"\bban (?=(karo|kar do|kardo)\b)", "band ", text, flags=re.I)
     text = re.sub(r"\s+", " ", text).strip(" .!?,")
     if re.fullmatch(
         r"(thanks?|thank you|thanks a lot|shukriya|dhanyavaad)( so much| bro| bhai)*",
@@ -173,8 +214,21 @@ def answer(text: str, said: str, run: Run) -> str | None:
         re.I,
     ):
         return f"It's {datetime.now():%I:%M %p}.".replace("It's 0", "It's ")
-    if done := _pc(text):
-        return done
+    if word := re.fullmatch(
+        r"(?:learn|listen for|remember) (?:the|this) words? (.{2,40})", text, re.I
+    ):
+        from stark.speech import words
+
+        return words.add(word[1])
+    if (
+        fact := re.fullmatch(r"(?:please )?remember that (.{6,200})", text, re.I)
+    ) and not re.search(  # those may be meant as a reminder: the brain decides
+        r"\b(today|tonight|tomorrow|kal|next|remind)\b", text, re.I
+    ):
+        out = run("remember", {"fact": fact[1]}, said)
+        return done_words.said(out) or out
+    if known := _sum(text) or _pc(text):
+        return known
     if re.fullmatch(
         r"(?:what are|show|tell me|list)(?: me)?(?: all)? my reminders|my reminders",
         text,
@@ -202,7 +256,7 @@ def answer(text: str, said: str, run: Run) -> str | None:
     for pattern, keys in _KEYS.items():
         if re.fullmatch(f"(?:{pattern}){_IN_BROWSER}", text, re.I):
             out = run("desktop_keys", {"keys": keys, "app": browser(said)}, said)
-            return "Done." if out.startswith("Pressed") else out
+            return "Done, bro." if out.startswith("Pressed") else out
     if m := re.fullmatch(rf"(.{{2,40}}?) {_OPEN}", text, re.I):
         return _open(m[1], said, run)
     if m := re.fullmatch(r"(?:open|launch|start|go to|visit) (.{2,40})", text, re.I):
@@ -212,5 +266,6 @@ def answer(text: str, said: str, run: Run) -> str | None:
     ):
         name = (m[1] or m[2]).strip().lower()
         if name in pc._ALIASES or name in pc._start_menu_shortcuts():
-            return run("close_app", {"name": name}, said)
+            out = run("close_app", {"name": name}, said)
+            return done_words.said(out) or out
     return None

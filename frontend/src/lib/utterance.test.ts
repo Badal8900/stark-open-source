@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { finishedPauseMs, firstClause, onlyEnglish, oneAtATime, ringSlice, soundsFinished, speechStart, sttLanguage, toWav16k, type Ring } from './utterance';
+import { betterHeard, finishedPauseMs, firstClause, newestOnly, onlyEnglish, oneAtATime, ringSlice, soundsFinished, speechStart, sttLanguage, toWav16k, type Ring } from './utterance';
 
 const ring = (size: number, written: number): Ring => {
   const r: Ring = { buf: new Float32Array(size), pos: written, rate: 16000, stop: () => undefined };
@@ -110,4 +110,26 @@ describe('speechStart', () => {
     expect(speechStart(mic([true, 3]), 2 * rate)).toBe(2 * rate);
   });
   it('copes with an empty microphone', () => expect(speechStart(mic(), 0)).toBe(0));
+});
+
+it('starts talking after a short opening', () => {
+  expect(firstClause('Got it bro, your timer is set')).toBe('Got it bro,');
+});
+
+it('acts on what this PC heard, but keeps a lone word', () => {
+  expect(betterHeard('YouTube Colo', ' YouTube kholo. ')).toBe('YouTube kholo.');
+  expect(betterHeard('YouTube Colo', '')).toBe('YouTube Colo');
+  expect(betterHeard('YouTube Colo', ' ... ')).toBe('YouTube Colo');
+  expect(betterHeard('no', 'Yes.')).toBe('no');
+});
+
+it('writes down only the newest of the waiting drafts', async () => {
+  const newest = newestOnly('');
+  const ran: string[] = [];
+  const job = (s: string) => async () => (ran.push(s), await Promise.resolve(), s);
+  const first = newest(job('What'));
+  await Promise.resolve();
+  const rest = [newest(job('What is')), newest(job('What is gold'))];
+  expect(await Promise.all([first, ...rest])).toEqual(['What', '', 'What is gold']);
+  expect(ran).toEqual(['What', 'What is gold']);
 });

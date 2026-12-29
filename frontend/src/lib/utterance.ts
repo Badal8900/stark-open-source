@@ -99,12 +99,31 @@ export function soundsFinished(text: string): boolean {
 /** The first part of a reply to say, if a long first sentence has a natural break: its
  *  voice is ready sooner than the whole sentence's. '' when there is none yet. */
 export function firstClause(text: string): string {
-  return text.match(/^[^.!?…।]{24,}?[^\d\s][,;:](?=\s)/)?.[0] ?? '';
+  return text.match(/^[^.!?…।]{8,}?[^\d\s][,;:](?=\s)/)?.[0] ?? '';
 }
 
 /** How long to stay quiet before a finished sentence is answered: well under the pause
  *  set in Settings, which stays the limit for one that sounds unfinished. */
 export const finishedPauseMs = (pauseMs: number): number => Math.max(500, pauseMs * 0.4);
+
+/** The words to act on: what this PC's big model heard, or the browser's when that is
+ *  missing. One word ("yes", "send") stays the browser's: alone, Whisper guesses. */
+export function betterHeard(browser: string, pc: string): string {
+  return browser.trim().split(/\s+/).length > 1 && /[\p{L}\p{N}]/u.test(pc) ? pc.trim() : browser;
+}
+
+/** Runs one job at a time and, of those that wait, only the newest: half a sentence isn't
+ *  worth writing down once there is more of it. The skipped ones give *instead*. */
+export function newestOnly<T>(instead: T) {
+  let last: Promise<unknown> = Promise.resolve();
+  let turn = 0;
+  return (job: () => Promise<T>): Promise<T> => {
+    const mine = ++turn;
+    const result = last.then(() => (mine === turn ? job() : instead));
+    last = result.catch(() => undefined);
+    return result;
+  };
+}
 
 /** Runs one job at a time. `run` starts at once when nothing is running, and otherwise
  *  waits its turn; check `busy` first for a job that isn't worth queueing. */

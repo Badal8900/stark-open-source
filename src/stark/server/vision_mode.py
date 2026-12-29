@@ -73,6 +73,19 @@ DOWN_FOR = (
 )
 
 
+_NO_THINKING = {"reasoning_effort": "none"}
+
+
+def _own_provider() -> tuple[str, str, str] | None:
+    """The provider STARK_PROVIDER names, if its model can look at pictures."""
+    from stark.server.stark_brain import PROVIDERS
+
+    name = os.environ.get("STARK_PROVIDER", "").strip().lower()
+    if name not in ("gemini", "openai", "claude"):
+        return None
+    return PROVIDERS[name]
+
+
 def look(
     image: str, question: str, prompt: str = "", local: bool = True, prefer: str = ""
 ) -> str:
@@ -86,7 +99,13 @@ def look(
     text = prompt or PROMPT.format(q=question.strip()[:400] or "What do you see?")
     keys = _load_keys()
     cloud = [] if private_mode() else CLOUD  # private: the frame stays on this PC
-    for base, key_name, model in sorted(cloud, key=lambda c: prefer not in c[2]):
+    cloud = sorted(cloud, key=lambda c: prefer not in c[2])
+    # The brain the user chose sees too: with only a Gemini key, every look went to the
+    # slow model on this PC and pointing had no eyes at all.
+    own = None if private_mode() else _own_provider()
+    if own:
+        cloud = [own, *cloud]
+    for base, key_name, model in cloud:
         key = keys.get(key_name) or os.environ.get(key_name)
         if not key or time.time() - _DOWN.get(model, 0) < DOWN_FOR:
             continue
@@ -97,7 +116,8 @@ def look(
                 json={
                     "model": model,
                     "max_tokens": 400,
-                    "reasoning_effort": "none",  # 1-2 s instead of 8 s of thinking
+                    # 1-2 s instead of 8 s of thinking; other providers may refuse it
+                    **({} if (base, key_name, model) == own else _NO_THINKING),
                     "messages": [
                         {
                             "role": "user",
@@ -125,7 +145,9 @@ def look(
     if not local:
         return ""
     from stark.server.assistant_tools import LOCAL_URL, VISION_KEEP, VISION_MODEL
+    from stark.speech.faster_whisper import make_room
 
+    make_room()
     r = httpx.post(
         f"{LOCAL_URL}/api/chat",
         timeout=180,
@@ -156,6 +178,32 @@ _ABOUT_VIEW = re.compile(
 def is_command(text: str) -> bool:
     """True for "open GitHub", "click Sign in": not "search the price of this"."""
     return bool(_COMMAND.match(text)) and not _ABOUT_VIEW.search(text)
+
+
+_JUST_LOOK = re.compile(
+    r"\s*(?:(?:hey |ok )?stark[\s,]+)?(?:(?:can|could) you )?(?:please )?(?:"
+    r"(?:tell me )?what (?:do|can) you see|(?:tell me )?what(?:'s| is| am i|'s written| is written)"
+    r"(?: (?:this|that|it|here|there|in my hands?|holding|wearing|in front of (?:you|me)|"
+    r"written(?: on)?(?: (?:this|it|here|that))?|on (?:this|it)|color|colour|the (?:color|colour) of (?:this|it)|now))*|"
+    r"how do i look|read (?:this|it|that)|look at (?:this|it|me)|do you see (?:me|this|it)|"
+    r"(?:yeh?|ye) kya hai|kya dikh raha hai|how many (?:fingers|people)[\w ]{0,30})"
+    r"(?: (?:now|here|in (?:the|my) (?:camera|hand)|bro|for me|please))*[\s?.!]*",
+    re.I,
+)
+_SPOKEN = (
+    " It is spoken aloud: answer in one or two short sentences, in the user's language."
+)
+
+
+def only_looking(text: str) -> bool:
+    """A question the picture alone answers: no second wait for the brain to reword it."""
+    return bool(_JUST_LOOK.fullmatch(text))
+
+
+def answer(image: str, question: str) -> str:
+    """The spoken answer to such a question."""
+    asked = question.strip()[:400]
+    return look(image, asked, PROMPT.format(q=asked) + _SPOKEN)
 
 
 def with_view(messages: list[dict], seen: str) -> list[dict]:

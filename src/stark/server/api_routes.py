@@ -1106,6 +1106,7 @@ async def speech_health(request: Request):
     return {
         "available": available,
         "backend": backend.backend_id,
+        "gpu": bool(getattr(backend, "on_gpu", bool)()),
         **({"reason": reason} if reason else {}),
     }
 

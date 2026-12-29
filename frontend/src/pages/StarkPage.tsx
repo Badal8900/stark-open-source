@@ -11,7 +11,7 @@ import { askedLanguage, isHindi, plainAnswer, replyIn, replyLanguage } from '../
 import { isBargeIn, isPastEcho, shouldBargeIn, STOP_WORDS } from '../lib/echo';
 import { afterReply, backoff, BANNER, isDown, type Refusal } from '../lib/refusal';
 import { checkNoAudio, checkOwnerPcm, ignoredNote, isIgnoredNote, type Verdict } from '../lib/voiceCheck';
-import { finishedPauseMs, firstClause, oneAtATime, onlyEnglish, ringSlice, soundsFinished, speechStart, sttLanguage, toWav16k, type Ring } from '../lib/utterance';
+import { betterHeard, finishedPauseMs, firstClause, newestOnly, oneAtATime, onlyEnglish, ringSlice, soundsFinished, speechStart, sttLanguage, toWav16k, type Ring } from '../lib/utterance';
 import { shouldAutoStartMic, transcriptStandbyHint } from '../lib/handsFree';
 import { NeuralOrb } from '../lib/neuralOrb';
 import { StarkTour, VOICE } from '../components/StarkTour';
@@ -579,6 +579,7 @@ export function StarkPage() {
   const micAnalyserRef = useRef<AnalyserNode | null>(null);
   const pcmRef = useRef<Ring | null>(null); // the last seconds of mic audio
   const outAnalyserRef = useRef<AnalyserNode | null>(null);
+  const pcEarsRef = useRef(false); // this PC's big hearing model is there to correct the browser's
   const earsOnRef = useRef(false); // the local ears are waiting for a sentence
   const draftRef = useRef<Draft | null>(null); // the sentence so far, written down during the pause
   const draftsRef = useRef(oneAtATime()); // a dropped draft still runs to its end on the server
@@ -803,8 +804,26 @@ export function StarkPage() {
     let timer: number | undefined;
     let uttFrom = -1; // where this sentence starts in the mic ring buffer
     let lastEnd = 0; // where the one before it ended
+    let lastAt = 0; // when the last words came
+    let early: number | undefined;
+    const newest = newestOnly('');
+    let again: Promise<string> | null = null; // the same words, heard by this PC
+    const hearAgain = (ring: Ring, from: number): Promise<string> => {
+      const lang = settingsRef.current.lang.split('-')[0];
+      const wav = toWav16k(ringSlice(ring, from), ring.rate);
+      // The backup brain may have the graphics card now: the small model hears worse than the browser.
+      const heard = newest(() =>
+        fetch(hub() + '/v1/speech/health', { headers: authHeaders() })
+          .then((r) => r.json())
+          .then((h) => (h.gpu ? transcribeAudio(wav, 'utterance.wav', lang).then((t) => t.text || '') : '')),
+      );
+      return Promise.race([heard, new Promise<string>((r) => setTimeout(() => r(''), 3000))]).catch(() => '');
+    };
     const commit = () => {
       timer = undefined;
+      window.clearTimeout(early);
+      let pc = again;
+      again = null;
       const said = stripEcho(`${final} ${interim}`.replace(/\s+/g, ' ').trim());
       final = '';
       interim = '';
@@ -822,11 +841,14 @@ export function StarkPage() {
       // No mic audio for this sentence still asks the server (#81).
       const check =
         ring && from >= 0
-          ? isOwnerVoice(ring, from, ring.pos - ring.rate * (settingsRef.current.pauseMs / 1000 - 0.3))
+          ? isOwnerVoice(ring, from, ring.pos - ring.rate * Math.max(0, (Date.now() - lastAt) / 1000 - 0.3))
           : checkNoAudio();
-      void check.then((v) =>
-        v.owner ? heardRef.current(said) : setLog((l) => [...l, { role: 'system', text: ignoredNote(said, v) }]),
-      );
+      if (!pc && pcEarsRef.current && ring && from >= 0) pc = hearAgain(ring, from);
+      void Promise.all([check, pc ?? '']).then(([v, text]) => {
+        const best = betterHeard(said, stripEcho(text));
+        if (v.owner) heardRef.current(best);
+        else setLog((l) => [...l, { role: 'system', text: ignoredNote(best, v) }]);
+      });
     };
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     r.onresult = (e: any) => {
@@ -857,7 +879,22 @@ export function StarkPage() {
       const p = phaseRef.current;
       if (shouldBargeIn(p, live, spokenRef.current, settingsRef.current.bargeIn)) bargeRef.current();
       window.clearTimeout(timer);
+      window.clearTimeout(early);
+      again = null;
+      lastAt = Date.now();
       timer = window.setTimeout(commit, settingsRef.current.pauseMs);
+      // Hear it again during the pause: a sentence that reads as finished is answered then.
+      if (pcEarsRef.current && ring && uttFrom >= 0 && /^(en|hi)/.test(settingsRef.current.lang)) {
+        early = window.setTimeout(() => {
+          const mine = hearAgain(ring, uttFrom);
+          again = mine;
+          void mine.then((text) => {
+            if (again !== mine || !soundsFinished(text)) return;
+            window.clearTimeout(timer);
+            timer = window.setTimeout(commit, Math.max(0, finishedPauseMs(settingsRef.current.pauseMs) - (Date.now() - lastAt)));
+          });
+        }, DRAFT_MS);
+      }
     };
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     r.onerror = (e: any) => {
@@ -880,6 +917,8 @@ export function StarkPage() {
       if (recogRef.current === r) recogRef.current = null;
       if (!streamRef.current) {
         window.clearTimeout(timer);
+        window.clearTimeout(early);
+        again = null;
         setHeardLive('');
         return;
       }
@@ -1172,7 +1211,9 @@ export function StarkPage() {
       let pending = '';
       say({ role: 'stark', text: '' });
       // Show and voice text as it arrives, one finished sentence at a time.
+      let lull: number | undefined;
       const feed = (delta: string) => {
+        window.clearTimeout(lull);
         full += delta;
         pending += delta;
         if (onPhone() && recitesHands(full)) full = pending = HANDS_SAID; // before askedLook: the note names both looks
@@ -1194,6 +1235,13 @@ export function StarkPage() {
         if (clause) {
           speak(clause);
           pending = pending.slice(clause.length);
+        }
+        // A finished sentence is said now: the AI can keep the line open for seconds after it.
+        if (/[^\d\s][.!?…।]["”’)]*$/.test(pending)) {
+          lull = window.setTimeout(() => {
+            speak(pending);
+            pending = '';
+          }, 300);
         }
       };
       // The brain adds live data, Gmail, PC control, memory and reminders,
@@ -1312,6 +1360,7 @@ export function StarkPage() {
         if (!isSynced()) setLog((l) => l.slice(0, -1)); // standalone: keep the note saying why
         else setLog((l) => [...l.slice(0, -2), { role: 'system', text: `Ignored “${text}” (my own voice).` }]);
       }
+      window.clearTimeout(lull);
       speak(pending);
       await playing;
 
@@ -1491,6 +1540,11 @@ export function StarkPage() {
       // Say so now rather than on the next 4 s poll: until the server knows, the
       // desktop app's own mic may take this same sentence and answer it twice (#227).
       pollRef.current?.();
+      void fetch(hub() + '/v1/stark/warm?ears=true', { method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }), body: '{}' }).catch(() => undefined);
+      void fetch(hub() + '/v1/speech/health', { headers: authHeaders() })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((h) => { pcEarsRef.current = !!h?.gpu; })
+        .catch(() => undefined);
       if (phaseRef.current === 'idle') resume();
     } catch (e) {
       orbBeat('errorAt');
@@ -2439,10 +2493,10 @@ export function StarkPage() {
             {tab === 'Voice' && <>
             <label>
               <span>Speech recognition</span>
-              <Tip text="How your speech becomes text. Instant uses the browser recognizer (fast, audio goes to Microsoft/Google). Private runs Whisper locally (2–4 s slower, nothing leaves this PC).">
+              <Tip text="How your speech becomes text. Instant uses the browser recognizer (fast, audio goes to Microsoft/Google); with a graphics card, this PC corrects its words. Private runs Whisper only on this PC: no live captions, and you can’t talk over Stark.">
                 <select value={settings.ears} onChange={(e) => update({ ears: e.target.value as Settings['ears'] })}>
                   <option value="browser">Instant (browser, live captions; audio goes to Microsoft/Google)</option>
-                  <option value="whisper">Private (local Whisper, ~2–4 s slower)</option>
+                  <option value="whisper">Private (only this PC, no live captions)</option>
                 </select>
               </Tip>
             </label>

@@ -177,7 +177,9 @@ def test_a_file_name_on_the_page_is_clicked_not_opened_as_a_site(monkeypatch):
     # not proof of a web address (#237).
     calls, run_tool = _setup(monkeypatch, [], {"desktop_click": "Clicked config.ts."})
 
-    assert list(p.run("t", "go to config.ts", run_tool)) == ["Clicked config.ts."]
+    assert list(p.run("t", "go to config.ts", run_tool)) == [
+        "Done, bro. I clicked config.ts."
+    ]
     assert calls == [("desktop_click", {"name": "config.ts", "app": ""})]
 
 

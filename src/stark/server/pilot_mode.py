@@ -33,7 +33,7 @@ STATE: dict[str, Any] = {
     "since": 0.0,
     "took": 0.0,
 }
-ROUNDS = 8  # screens looked at per request
+ROUNDS = 12  # screens looked at per request
 MOVED_PX = 40  # the user moving the mouse this far stops the run
 # Through OmniRoute. The default fast model is too weak to drive (it stacked extra
 # presses in tests); this one did 12+30 right every time in ~2 s. Free on NVIDIA.
@@ -56,8 +56,9 @@ type "text"                     type into the focused field
 press KEYS                      e.g. enter, ctrl+t, alt+tab, pagedown
 scroll down | scroll up
 wait MS                         at most 3000
-say "short reply"               tell the user something (one sentence)
-done "summary"                  the request is finished: one short sentence
+say "short reply"               only for what the user must know or decide, never to
+                                describe your steps
+done "Done, bro. ..."           the request is finished: say what you did, under 10 words
 chat                            not a PC action: a question, or a problem to explain,
                                 solve, advise on or talk about. Write only this word,
                                 first; your thinking side then answers the user
@@ -75,7 +76,7 @@ Your reply:
 press escape
 type "2+3="
 Next screen text "Display is 5". Your reply:
-done "2 plus 3 is 5."
+done "Done, bro. 2 plus 3 is 5."
 Never close, delete or change anything the request didn't ask for.
 Never type passwords, PINs or card numbers. If you can't do it, say why, then done."""
 
@@ -586,7 +587,7 @@ def _label(cmd: str, a: dict[str, Any]) -> str:
 def run(conv: str, said: str, run_tool=None):  # noqa: ANN001, PLR0912, PLR0915  -> Iterator[str]
     """Do the request, yielding what Stark says. Ends on done, Esc twice or a nudge.
     Returns "chat" when the request is for the brain to answer, with nothing done."""
-    from stark.server import desktop_control, stark_brain
+    from stark.server import desktop_control, done_words, stark_brain
 
     run_tool = run_tool or stark_brain._run_tool
     if not _RUN.acquire(blocking=False):
@@ -597,6 +598,7 @@ def run(conv: str, said: str, run_tool=None):  # noqa: ANN001, PLR0912, PLR0915 
     desktop_control.HALT = lambda: bool(stop.why)  # Esc also ends a long typing
     desktop_control.GLIDE = True  # the pointer flies to each target, so you see it move
     done_lines: list[str] = []
+    tried: list[str] = []  # steps taken: a third time won't work either
     opened = ""  # an app Pilot just opened: read that window, not whatever is in front
     linger = 2.5  # how long the cursor's last chip stays
 
@@ -653,7 +655,7 @@ def run(conv: str, said: str, run_tool=None):  # noqa: ANN001, PLR0912, PLR0915 
                 )
                 return
             if ok and not first[2]:
-                yield finish(result, "done")
+                yield finish(done_words.said(result) or result, "done")
                 return
             opened = _opened_name(first[1]) if ok else ""
         for _ in range(ROUNDS):
@@ -709,7 +711,12 @@ def run(conv: str, said: str, run_tool=None):  # noqa: ANN001, PLR0912, PLR0915 
                     typed="",
                     target=None,
                 )
-                result = _do(conv, cmd, a, said, stop, run_tool, app)
+                key = line.strip().lower()
+                if cmd not in ("press", "scroll", "wait") and tried.count(key) >= 2:
+                    result = "Skipped: you did this twice already. Try another way."
+                else:
+                    tried.append(key)
+                    result = _do(conv, cmd, a, said, stop, run_tool, app)
                 _cursor(state="idle")
                 stop.mark()
                 done_lines.append(f"{line.strip()} -> {result[:160]}")

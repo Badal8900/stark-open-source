@@ -309,11 +309,29 @@ def _tone(wav: np.ndarray) -> np.ndarray:
     return _session("ref_encoder.onnx").run(None, {"spec": spec})[0][..., None]
 
 
+_tones: dict[str, np.ndarray] = {}
+
+
+def warm() -> None:
+    """Get the owner's voice ready before the first word."""
+    if ready():
+        with _lock:
+            _session("converter.onnx")
+            _owner_tone()
+
+
 def _owner_tone() -> np.ndarray:
     """The average tone of every sample, weighted by length; redone when some are added."""
     clips = _clips()
     if _target["se"] is None or _target["n"] != len(clips):
-        tones = [_tone(np.load(f).astype(np.float32) / 32768) for f in clips]
+        for (
+            f
+        ) in clips:  # each only once: working out all of them delayed his next words
+            if f.name not in _tones:
+                _tones[f.name] = _tone(np.load(f).astype(np.float32) / 32768)
+        for gone in _tones.keys() - {f.name for f in clips}:
+            del _tones[gone]
+        tones = [_tones[f.name] for f in clips]
         _target["se"] = np.average(
             tones, axis=0, weights=[_seconds(f) for f in clips]
         ).astype(np.float32)

@@ -776,7 +776,9 @@ _GUARD_OUTRO = (
     "before giving up. "
     "Reply in the language and script the user used: you speak English, Hindi, Hinglish and Gujarati. "
     "Your voice changes when the user says 'change your voice', 'use a female voice' or 'use a male voice'. "
-    "Length: after an action or for a simple question, one short sentence, two at most. When the user "
+    "When the user tells you to do something: do it first, silently, then say only 'Done, bro.' and "
+    "what you did in under ten words. If it didn't work, say what stopped you in one sentence. "
+    "Length: for a simple question, one short sentence. When the user "
     "asks why or how, wants something explained, solved, planned or decided, give a real answer in "
     "three to six short spoken sentences: the answer or cause first, then the exact fix or steps, "
     "then what to check. No greetings, no recap of your steps, no narrating what you're about to do, "
@@ -1034,6 +1036,9 @@ def _local_payload(
     model: str = "",
     most: int = 0,
 ) -> dict[str, Any]:
+    from stark.speech.faster_whisper import make_room
+
+    make_room()
     return {
         "model": model or LOCAL_MODEL,
         **({"tools": tools} if tools else {}),
@@ -2605,7 +2610,7 @@ def _site_search(what: str, where: str) -> tuple[str, dict[str, Any]]:
 
 
 def _instant(conv: str, said: str) -> str | None:
-    from stark.server import learning_mode, quick
+    from stark.server import done_words, learning_mode, quick
 
     def run(name: str, args: dict[str, Any], words: str) -> str:
         return _FINAL.pop(conv, _run_tool(conv, name, args, words))
@@ -2649,7 +2654,8 @@ def _instant(conv: str, said: str) -> str | None:
             return result
         if name == "desktop_keys" and result.startswith("Pressed"):
             return "Done."  # not the whole window title, out loud
-        return _FINAL.pop(conv, result)  # read_screen's private answer
+        out = _FINAL.pop(conv, result)  # read_screen's private answer
+        return (done_words.said(out) if name in done_words.FINISHES else None) or out
     return quick.answer(text, said, run)
 
 
@@ -2994,17 +3000,17 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
         yield quick
         return
 
-    from stark.server import automation_mode, code_mode, pilot_mode
+    from stark.server import automation_mode, code_mode, done_words, pilot_mode
 
     if "build_program" not in _tools_off() and (order := code_mode.asked(last)):
         yield "On it, I'm writing that now. "
         yield {"type": "tool", "name": "build_program", "phase": "start"}
         try:
-            done = _run_tool(conv, "build_program", order, last)
+            built = _run_tool(conv, "build_program", order, last)
         except _NoBrain as exc:
-            done = str(exc)
+            built = str(exc)
         yield {"type": "tool", "name": "build_program", "phase": "end"}
-        yield done
+        yield built
         return
 
     # An automation called by its name: its task is the request, as if just said.
@@ -3263,6 +3269,7 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
         # Doubt a round only if nothing in it changed the page: clicking History and
         # then its own list entry leaves the second one "unchanged", not failed.
         unverified = changed_any = False
+        ran: list[tuple[str, str]] = []
         for call in calls:
             fn = call.get("function", {})
             try:
@@ -3306,6 +3313,7 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
                     no_change.add(key)
                 if fn.get("name") == "desktop_click":
                     stalled = stalled + 1 if _NO_CHANGE in result else 0
+            ran.append((fn.get("name", ""), result))
             changed_any = changed_any or "; the page changed" in result
             unverified = (unverified or _NO_CHANGE in result) and not changed_any
             yield {"type": "tool", "name": fn.get("name", ""), "phase": "end"}
@@ -3325,6 +3333,9 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
             return
         if conv in _FINAL:
             yield (" " if shown else "") + _FINAL.pop(conv)
+            return
+        if rounds == 1 and (words := done_words.finished(last, ran)):
+            yield (" " if shown else "") + words  # no second wait only to hear "done"
             return
     convo.append(
         {
@@ -3544,10 +3555,17 @@ def stark_reply_stream(req: _ReplyRequest, request: Request) -> StreamingRespons
                     yield event_frame(
                         {"type": "tool", "name": "look", "phase": "start"}
                     )
-                seen = vision_mode.look(req.image, str(last))
+                only = vision_mode.only_looking(str(last))
+                seen = (vision_mode.answer if only else vision_mode.look)(
+                    req.image, str(last)
+                )
                 if req.events:
                     yield event_frame({"type": "tool", "name": "look", "phase": "end"})
                 logger.info("Vision mode saw: %s", seen[:160])
+                if only and seen:
+                    said = full = seen
+                    yield seen
+                    return
                 messages = vision_mode.with_view(messages, seen)
             for item in reply_events(req.conversation_id, messages):
                 if isinstance(item, str):
@@ -4564,10 +4582,25 @@ def stark_presence_set(request: Request, body: dict[str, Any]) -> dict[str, Any]
     return {"ok": True}
 
 
+def _quietly(job: Any) -> None:
+    try:
+        job()
+    except Exception:  # only a head start: the real call reports what is wrong
+        logger.warning("Warming up failed", exc_info=True)
+
+
 @stark_router.post("/v1/stark/warm")
-def stark_warm(request: Request) -> dict[str, Any]:
-    """The window was opened, or the user began to speak or type: a question is coming."""
+def stark_warm(request: Request, ears: bool = False) -> dict[str, Any]:
+    """The window was opened, or the user began to speak or type: a question is coming.
+    *ears*: the microphone is on, so the hearing and the voice are loaded too."""
     _check(request, json_body=True)
+    if ears:
+        backend = getattr(request.app.state, "speech_backend", None)
+        if backend is not None and getattr(backend, "on_gpu", bool)():
+            threading.Thread(target=_quietly, args=(backend.warm,), daemon=True).start()
+        from stark import my_voice
+
+        threading.Thread(target=_quietly, args=(my_voice.warm,), daemon=True).start()
     return {"started": warm()}
 
 

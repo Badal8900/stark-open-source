@@ -33,6 +33,8 @@ def did(monkeypatch):
         ("youtube kholo", "open_website", {"url_or_search": "youtube.com"}),
         ("Stark, notepad kholo bhai", "open_app", {"name": "notepad"}),
         ("spotify band karo", "close_app", {"name": "spotify"}),
+        ("Stark, YouTube, kholo.", "open_website", {"url_or_search": "youtube.com"}),
+        ("Spotify ban karo.", "close_app", {"name": "spotify"}),
         (
             "scroll down in chrome",
             "desktop_keys",
@@ -151,3 +153,27 @@ def test_news_questions_get_dated_stories_newest_first(monkeypatch):
     assert [h["title"] for h in hits] == ["new", "old"]
     stark_brain.web_search("What are the top news stories today?")
     assert asked[-1] == "India top news today"
+
+
+def test_he_learns_a_word_to_listen_for(tmp_path, monkeypatch, did):
+    from stark.speech import words
+
+    monkeypatch.setattr(words, "_file", lambda: tmp_path / "words.txt")
+    assert "Kantara" in quick.answer("learn the word Kantara", "", None)
+    quick.answer("Learn the word kantara.", "", None)
+    assert words.own() == ["Kantara"]
+    assert "kholo" in words.hints() and words.hints().endswith("Kantara")
+
+
+def test_a_fact_is_kept_at_once_but_a_plan_goes_to_the_brain():
+    kept = []
+
+    def run(name, args, said):
+        kept.append((name, args["fact"]))
+        return f"Remembered: {args['fact']}"
+
+    said = "Remember that my shop opens at 9 in the morning"
+    assert quick.answer(said, said, run) == "Done, bro. I'll remember that."
+    assert kept == [("remember", "my shop opens at 9 in the morning")]
+    said = "remember that I meet Ravi tomorrow at 5"
+    assert quick.answer(said, said, run) is None
