@@ -69,7 +69,9 @@ PROVIDERS = {  # name: (OpenAI-compatible base URL, key name, default model)
     "gemini": (
         "https://generativelanguage.googleapis.com/v1beta/openai",
         "GEMINI_API_KEY",
-        "gemini-3.8-flash",
+        # 2026-12-29, free key: 3.8, 3.7 and 3.5 Flash were too busy to answer (503, or
+        # nothing for 12 s and more). This one took 1-2 s and picked the right tool.
+        "gemini-3.5-flash-lite",
     ),
     "claude": ("https://api.anthropic.com/v1", "ANTHROPIC_API_KEY", "claude-haiku-5-5"),
     "glm": ("https://api.z.ai/api/paas/v4", "ZAI_API_KEY", "glm-5.3-flash"),
