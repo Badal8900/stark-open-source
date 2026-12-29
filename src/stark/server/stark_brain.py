@@ -1008,6 +1008,10 @@ def _local_payload(
             if m.get("role") != "tool"
         ],
         "stream": stream,
+        # Ollama forgets a model after 5 quiet minutes, and loading it again takes 7 s.
+        "keep_alive": os.environ.get("STARK_KEEP_BRAIN", "15m")
+        if model in ("", LOCAL_MODEL)
+        else "2m",
         # Qwen3.5 spends 20-30s thinking silently on CPU unless think=False;
         # native /api/chat also honors num_ctx and num_predict.
         "think": False,
@@ -1023,6 +1027,15 @@ def _local_payload(
 # Nothing is listening. Windows takes about 2.3 s to refuse a closed local port, longer
 # than the 2 s connect timeout, so there it shows up as ConnectTimeout.
 _UNREACHABLE = (httpx.ConnectError, httpx.ConnectTimeout)
+
+
+def _knock(url: str) -> float:
+    """Seconds to wait for a server to pick up. One on this PC does so at once or isn't
+    running, and Windows would spend 2 s finding that out before every answer."""
+    from urllib.parse import urlparse
+
+    here = urlparse(url).hostname in ("127.0.0.1", "localhost", "::1")
+    return 0.4 if here else 2.0
 
 
 def _skip_dead_omniroute(url: str, headers: dict[str, str]) -> bool:
@@ -1193,6 +1206,15 @@ def _ask_local(
                     content += delta
                     yield delta
                 if chunk.get("done"):
+                    logger.warning(
+                        "%s: loaded in %.1f s, read %s tokens in %.1f s, wrote %s in %.1f s",
+                        model,
+                        chunk.get("load_duration", 0) / 1e9,
+                        chunk.get("prompt_eval_count", 0),
+                        chunk.get("prompt_eval_duration", 0) / 1e9,
+                        chunk.get("eval_count", 0),
+                        chunk.get("eval_duration", 0) / 1e9,
+                    )
                     break
     except httpx.ReadTimeout as exc:
         if marked:  # part of the answer is out already
@@ -1206,6 +1228,60 @@ def _ask_local(
         _BRAIN.update(model=model, ms=int((time.time() - t) * 1000))
     reply: dict[str, Any] = {"role": "assistant", "content": content}
     return {**reply, "tool_calls": calls} if calls else reply
+
+
+_WARM = {"at": 0.0}
+_WARM_LOCK = threading.Lock()
+
+
+def _only_local() -> bool:
+    url, headers, _ = _endpoint(CLOUD_MODEL)
+    return (
+        private_mode() or _skip_dead_omniroute(url, headers) or _no_cloud(url, headers)
+    )
+
+
+def _no_cloud(url: str, headers: dict[str, str]) -> bool:
+    """No key, and no OmniRoute picking up on this PC."""
+    import socket
+    from urllib.parse import urlparse
+
+    if headers:
+        return False
+    at = urlparse(url)
+    try:
+        socket.create_connection((at.hostname, at.port or 80), _knock(url)).close()
+        return False
+    except OSError:
+        return True
+
+
+def warm() -> bool:
+    """Load the brain on this PC while the user is still speaking or typing, with the
+    part of the prompt every answer starts with. True when it was started."""
+    with _WARM_LOCK:
+        if time.monotonic() - _WARM["at"] < 120:
+            return False
+        _WARM["at"] = time.monotonic()
+
+    def load() -> None:
+        try:
+            if not _only_local():
+                return
+            body = _local_payload(
+                [{"role": "system", "content": _guard_prompt()}],
+                stream=False,
+                tools=_local_tools(),
+                most=1,
+            )
+            httpx.post(
+                f"{LOCAL_URL}/api/chat", json=body, timeout=httpx.Timeout(60, connect=2)
+            )
+        except Exception:  # only ever a head start
+            logger.info("Couldn't warm the brain up", exc_info=True)
+
+    threading.Thread(target=load, name="stark-warm", daemon=True).start()
+    return True
 
 
 def _chat(
@@ -1232,7 +1308,10 @@ def _chat(
     try:
         t = time.time()
         r = httpx.post(
-            url, json=body, headers=headers, timeout=httpx.Timeout(60, connect=2.0)
+            url,
+            json=body,
+            headers=headers,
+            timeout=httpx.Timeout(60, connect=_knock(url)),
         )
         r.raise_for_status()
         if not headers and url == f"{OMNIROUTE}/v1/chat/completions":
@@ -1394,7 +1473,7 @@ def _chat_stream(  # -> Generator[str, None, dict]
             # a stalled or down model server hands over sooner
             # (and sooner still to the backup model, when there is one)
             timeout=httpx.Timeout(
-                60, connect=2.0, read=20 if model == CLOUD_MODEL else 12
+                60, connect=_knock(url), read=20 if model == CLOUD_MODEL else 12
             ),
         ) as r:
             try:
@@ -2483,7 +2562,10 @@ def _site_search(what: str, where: str) -> tuple[str, dict[str, Any]]:
 
 
 def _instant(conv: str, said: str) -> str | None:
-    from stark.server import learning_mode
+    from stark.server import learning_mode, quick
+
+    def run(name: str, args: dict[str, Any], words: str) -> str:
+        return _FINAL.pop(conv, _run_tool(conv, name, args, words))
 
     text = _FILLER.sub("", said.strip())
     if m := learning_mode.ASKED.fullmatch(text):
@@ -2508,7 +2590,9 @@ def _instant(conv: str, said: str) -> str | None:
                 key not in pc_control._ALIASES
                 and key not in pc_control._start_menu_shortcuts()
             ):
-                return None
+                return quick.answer(text, said, run)
+        if args.get("app") == "Edge":  # "scroll down", with no browser named
+            args = {**args, "app": quick.browser(said)}
         result = _run_tool(conv, name, args, said)
         if name == "desktop_click":
             if result.startswith("I couldn't find"):
@@ -2523,7 +2607,7 @@ def _instant(conv: str, said: str) -> str | None:
         if name == "desktop_keys" and result.startswith("Pressed"):
             return "Done."  # not the whole window title, out loud
         return _FINAL.pop(conv, result)  # read_screen's private answer
-    return None
+    return quick.answer(text, said, run)
 
 
 # Speech recognizers (browser and Whisper) mishear these; fix them before the model sees them.
@@ -4172,7 +4256,10 @@ def stark_connections(request: Request) -> dict[str, Any]:
 
     return {
         **connections.status(),
-        "skills": [s["name"] for s in skills_mode.skills()],
+        "skills": [
+            {"name": s["name"], "about": s["when"].split(". ")[0][:110]}
+            for s in skills_mode.skills()
+        ],
     }
 
 
@@ -4427,8 +4514,18 @@ def stark_presence_set(request: Request, body: dict[str, Any]) -> dict[str, Any]
     _check(request, json_body=True)
     from stark.server import sentinel_mode
 
-    sentinel_mode.set_presence(str(body.get("state", "idle"))[:20])
+    state = str(body.get("state", "idle"))[:20]
+    sentinel_mode.set_presence(state)
+    if state == "hearing":
+        warm()
     return {"ok": True}
+
+
+@stark_router.post("/v1/stark/warm")
+def stark_warm(request: Request) -> dict[str, Any]:
+    """The window was opened, or the user began to speak or type: a question is coming."""
+    _check(request, json_body=True)
+    return {"started": warm()}
 
 
 @stark_router.get("/v1/stark/events")

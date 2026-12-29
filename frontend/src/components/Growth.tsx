@@ -183,7 +183,7 @@ export function OwnerSettings({ info, locked, onChange }: { info: GrowthInfo | n
   );
 }
 
-type Linked = { gmail: boolean; workflows: string[]; skills: string[] };
+type Linked = { gmail: boolean; workflows: string[]; skills: { name: string; about: string }[] };
 
 /** Settings: connect Gmail and outside workflows. What is typed here goes only to the
  *  server on this PC, which never sends an address or a password back. */
@@ -257,8 +257,34 @@ export function Connections() {
           <button type="button" className="stk-reset" aria-label={`Remove ${w}`} onClick={() => void run(`workflow?name=${encodeURIComponent(w)}`, 'DELETE', null, `${w} is removed.`)}>Remove</button>
         </p>
       ))}
-      <p className="stk-hint">{linked.skills.length ? `Skills he can use: ${linked.skills.join(', ')}.` : 'No skills yet. Teach him one: “learn how I…”.'}</p>
       <p className="stk-hint" role="status">{said}</p>
     </fieldset>
+  );
+}
+
+/** Settings: the guides Stark can follow. Picking one starts a request with it. */
+export function Skills({ onUse }: { onUse: (name: string) => void }) {
+  const [skills, setSkills] = useState<Linked['skills'] | null>(null);
+  useEffect(() => {
+    fetch(hub() + '/v1/stark/connections', { headers: authHeaders() })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setSkills(d?.skills ?? []))
+      .catch(() => setSkills([]));
+  }, []);
+  if (!skills) return <p className="stk-hint">Loading…</p>;
+  return (
+    <>
+      <p className="stk-hint">Teach him a new one by saying “learn how I…” and then the steps.</p>
+      <ul className="stk-skills">
+        {skills.map((s) => (
+          <li key={s.name}>
+            <button type="button" onClick={() => onUse(s.name)}>
+              <b>{s.name.replace(/-/g, ' ')}</b>
+              <span>{s.about}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }

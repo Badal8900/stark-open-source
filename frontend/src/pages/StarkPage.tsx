@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type React from 'react';
 import { useNavigate } from 'react-router';
-import { ChevronDown, Crosshair, Eye, History, LayoutGrid, Mic, MicOff, Send, Settings2, Square, X } from 'lucide-react';
+import { ChevronDown, Crosshair, Eye, Gauge, History, LayoutGrid, MessageSquare, Mic, MicOff, Send, Settings2, Square, X } from 'lucide-react';
 import { bestGuess } from '../lib/hearing';
-import { BrainsPanel, Connections, GrowthPanel, OwnerSettings, QUICK, hello, useBrains, useGrowth } from '../components/Growth';
+import { BrainsPanel, Connections, Skills, GrowthPanel, OwnerSettings, QUICK, hello, useBrains, useGrowth } from '../components/Growth';
 import { authHeaders, fetchStarkDiagnostics, synthesizeSpeech, transcribeAudio } from '../lib/api';
 import { cameraCommand, checkLink, fetchHistory, hub, isSynced, listenOnce, loadLink, logTurn, LOOK_SAID, askedLook, lookCommand, onPhone, saveLink, shownLook, speakNative, stopNative, type Cam, type PhoneLink } from '../lib/phone';
 import { drawSphere, fire, makeMesh } from '../lib/neuralSphere';
@@ -47,7 +47,7 @@ const ORG = import.meta.env.VITE_STARK_ORG || 'Created by Badal'; // set it in f
 
 type Phase = 'idle' | 'listening' | 'thinking' | 'speaking';
 type Look = 'orb' | 'humanoid';
-type Line = { role: 'user' | 'stark' | 'system'; text: string; meta?: string };
+type Line = { role: 'user' | 'stark' | 'system'; text: string; meta?: string; old?: boolean };
 
 const ACCENTS = {
   stark: { label: 'Stark saffron', c: '#ff9a3c' },
@@ -374,7 +374,7 @@ export function StarkPage() {
     if (onPhone()) setLinkState(ok ? 'synced' : 'standalone');
     // Shared chat: show where you left off (on the PC or the phone), and remember it.
     const past = await fetchHistory();
-    setLog((l) => (l.length ? l : past.map((e) => ({ role: e.role, text: e.text, meta: e.from === 'phone' ? 'phone' : undefined }))));
+    setLog((l) => (l.length ? l : past.map((e) => ({ role: e.role, text: e.text, old: true, meta: e.from === 'phone' ? 'phone' : undefined }))));
     const fresh = Number(localStorage.getItem(FRESH_KEY) || 0); // "new conversation"
     if (!historyRef.current.length)
       historyRef.current = past.filter((e) => e.ts > fresh).slice(-10).map((e) => ({ role: e.role === 'stark' ? 'assistant' : 'user', content: e.text }));
@@ -1214,6 +1214,11 @@ export function StarkPage() {
             }),
             signal: abort.signal,
           });
+          // Refused is an answer: nothing else may answer in its place.
+          if (r.status === 403) {
+            const { detail } = await r.json().catch(() => ({ detail: '' }));
+            feed(/owner|lock/i.test(detail) ? detail : 'I can’t take orders from this page. Open me from my own window.');
+          } else {
           if (!r.ok || !r.body) throw new Error(`brain ${r.status}`);
           const reader = r.body.getReader();
           const dec = new TextDecoder();
@@ -1256,6 +1261,7 @@ export function StarkPage() {
             partial = rest;
             events.forEach(onEvent);
             if (chunk) feed(chunk);
+          }
           }
         } catch {
           if (runId !== runIdRef.current) return;
@@ -1559,6 +1565,17 @@ export function StarkPage() {
   }, [updates.mine]);
   const showNews = !!news && quiet && !updates.open;
   const closeNews = () => (notesSeen(updates.mine), setNews(null));
+  // The two sides stay out of the way until they are asked for.
+  const [sides, setSides] = useState<{ log?: boolean; info?: boolean }>(() => {
+    try { return JSON.parse(localStorage.getItem('stark.sides') || '{}'); } catch { return {}; }
+  });
+  const flip = (k: 'log' | 'info') => setSides((s) => {
+    const next = { ...s, [k]: !s[k] };
+    try { localStorage.setItem('stark.sides', JSON.stringify(next)); } catch { /* not saved */ }
+    return next;
+  });
+  const [tab, setTab] = useState<(typeof TABS)[number]>('Voice');
+
   const goSettings = (page: SettingsPage | null) => (page ? setSettingsPage(page) : setShowSettings(false));
   useBack(onPhone() && (updates.open || showNews || !!pilotCard || vision || !!sheet || showSettings || scan || !!setup), () =>
     updates.open ? updates.close() : showNews ? closeNews() : pilotCard ? setPilotCard(null) : scan ? setScan(false) : setup === 'start' ? closeSetup() : setup ? setSetup('start') : showSettings ? goSettings(pageBefore(settingsPage)) : sheet ? setSheet(null) : setVision(false),
@@ -1576,15 +1593,16 @@ export function StarkPage() {
           if (draft.startsWith('/')) setDraft('');
         } else if (showSettings) setShowSettings(false);
         else if (actions) setActions(null);
-        else {
-          shutdown();
-          navigate('/');
+        else if (phaseRef.current !== 'idle' || streamRef.current) {
+          interrupt();
+          stopMic();
+          go('idle');
         }
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [actions, draft, navigate, onCore, showSettings, shutdown, toolsOpen]);
+  }, [actions, draft, go, interrupt, onCore, showSettings, stopMic, toolsOpen]);
 
   useEffect(() => () => shutdown(), [shutdown]);
   // The setup's sentences start with "Stark": don't answer them.
@@ -1651,7 +1669,21 @@ export function StarkPage() {
 
   useEffect(() => {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight });
-  }, [log]);
+  }, [log, sides.log]);
+
+  // A question is coming: load the brain now, not when it has been asked.
+  const typing = !!draft;
+  const speaking = !!heardLive;
+  useEffect(() => {
+    if (onPhone()) return;
+    void fetch(hub() + '/v1/stark/warm', { method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }), body: '{}' }).catch(() => undefined);
+  }, [typing, speaking]);
+
+  // What stands in the middle: this visit's last question and answer, or why the last
+  // thing heard was ignored. Earlier talk is in the chat history.
+  const visit = log.filter((l) => !l.old && (l.role !== 'system' || isIgnoredNote(l.text)));
+  const told = [...visit].reverse().find((l) => l.role !== 'user');
+  const wanted = [...visit].reverse().find((l) => l.role === 'user')?.text;
 
   // ------------------------------------------------------- VAD + spectrum loop
   useEffect(() => {
@@ -1944,14 +1976,14 @@ export function StarkPage() {
             <span>{now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
             <small>{now.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}</small>
           </div>
-          <Tip text="Vision mode: show Stark anything through your webcam" side="bottom">
-            <button
-              className={`stk-icon ${vision ? 'stk-icon-on' : ''}`}
-              onClick={() => setVision((v) => !v)}
-              aria-label={vision ? 'Exit vision mode' : 'Vision mode'}
-              aria-pressed={vision}
-            >
-              <Eye size={18} />
+          <Tip text="Our talk so far" side="bottom">
+            <button className={`stk-icon ${sides.log ? 'stk-icon-on' : ''}`} onClick={() => flip('log')} aria-label="Chat history" aria-pressed={!!sides.log}>
+              <MessageSquare size={18} />
+            </button>
+          </Tip>
+          <Tip text="Details: brains, what Stark learned, what he is doing, this PC" side="bottom">
+            <button className={`stk-icon ${sides.info ? 'stk-icon-on' : ''}`} onClick={() => flip('info')} aria-label="Details" aria-pressed={!!sides.info}>
+              <Gauge size={18} />
             </button>
           </Tip>
           <Tip text="Activity log: every tool Stark used, newest first, with secrets hidden" side="bottom">
@@ -1964,18 +1996,6 @@ export function StarkPage() {
               <Settings2 size={18} />
             </button>
           </Tip>
-          <Tip text="Exit voice mode (Esc)" side="left">
-            <button
-              className="stk-icon"
-              onClick={() => {
-                shutdown();
-                navigate('/');
-              }}
-              aria-label="Exit voice mode (Esc)"
-            >
-              <X size={18} />
-            </button>
-          </Tip>
         </div>
       </header>
 
@@ -1985,15 +2005,12 @@ export function StarkPage() {
         </div>
       )}
 
-      <main className="stk-stage">
-        <aside className={`stk-panel stk-log ${folded.log ? 'stk-folded' : ''}`} aria-label="Transcript">
-          <button className="stk-fold" onClick={() => fold('log')} aria-expanded={!folded.log}>
-            <h2>Transcript</h2>
-            {folded.log && <span className="stk-sum">{[...log].reverse().find((l) => l.role !== 'system' && l.text)?.text ?? 'No messages yet'}</span>}
-            <ChevronDown className="stk-chev" size={16} aria-hidden />
-          </button>
-          <div className="stk-body" inert={folded.log}>
-          <div ref={logRef} className="stk-log-body" aria-live="polite">
+      <main className={`stk-stage ${told || errorReport ? 'stk-told' : ''}`}>
+        {sides.log && (
+        <aside className="stk-panel stk-log" aria-label="Chat history">
+          <h2>Chat</h2>
+          <div className="stk-body">
+          <div ref={logRef} className="stk-log-body">
             {!log.some((l) => l.role !== 'system') && <p className="stk-hint">{transcriptStandbyHint(!!settings.autoListen, !!settings.wakeWord)}</p>}
             {log.map((l, i) => (l.role !== 'system' || isIgnoredNote(l.text)) && (
               <p key={i} className={`stk-line stk-${l.role}`}>
@@ -2001,12 +2018,10 @@ export function StarkPage() {
                 {l.text || <span className="stk-dots" aria-label="thinking">···</span>}
               </p>
             ))}
-            {errorReport && (
-              <ErrorReportPanel report={errorReport} onDismiss={() => setErrorReport(null)} />
-            )}
           </div>
           </div>
         </aside>
+        )}
 
         <div className="stk-core-wrap">
           <button className="stk-core" onClick={onCore} aria-label={phase === 'idle' ? 'Start listening' : phase === 'listening' ? 'Stop listening' : 'Interrupt'}>
@@ -2057,8 +2072,17 @@ export function StarkPage() {
             )}
           </div>
           <p className="stk-live" aria-live="polite">{heardLive && `“${heardLive}”`}</p>
+          {errorReport ? (
+            <div className="stk-answer"><ErrorReportPanel report={errorReport} onDismiss={() => setErrorReport(null)} /></div>
+          ) : told && !heardLive && (
+            <div className="stk-answer" aria-live="polite">
+              {wanted && <small>{wanted}</small>}
+              <p>{told.text || <span className="stk-dots" aria-label="thinking">···</span>}</p>
+            </div>
+          )}
         </div>
 
+        {sides.info && (
         <div className="stk-right">
         <aside className={`stk-panel stk-sys ${folded.sys ? 'stk-folded' : ''}`} aria-label="System status">
           <button className="stk-fold" onClick={() => fold('sys')} aria-expanded={!folded.sys}>
@@ -2199,6 +2223,7 @@ export function StarkPage() {
           </aside>
         )}
         </div>
+        )}
         {/* Fullscreen vision is the only place the captions render, and there the status
             line ("Listening for “Stark”" or "Listening · follow-up 12s") is the only cue
             that voice is on. In the stage's own stack the captions sit above the input bar
@@ -2347,7 +2372,13 @@ export function StarkPage() {
                 <X size={18} />
               </button>
             </div>
+            <div className="stk-tabs" role="tablist" aria-label="Settings">
+              {TABS.map((t) => (
+                <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{t}</button>
+              ))}
+            </div>
 
+            {tab === 'Advanced' && <>
             {adhd !== null && (
               <fieldset>
                 <legend>Accessibility</legend>
@@ -2404,6 +2435,8 @@ export function StarkPage() {
               </Tip>
             </label>
 
+            </>}
+            {tab === 'Voice' && <>
             <label>
               <span>Speech recognition</span>
               <Tip text="How your speech becomes text. Instant uses the browser recognizer (fast, audio goes to Microsoft/Google). Private runs Whisper locally (2–4 s slower, nothing leaves this PC).">
@@ -2538,7 +2571,9 @@ export function StarkPage() {
                 Reset my voice and start fresh
               </button>
             </fieldset>
-            <fieldset>
+            <OwnerSettings info={growth} locked={locked} onChange={reloadGrowth} />
+            </>}
+            {tab === 'Advanced' && <fieldset>
               <legend>Owner lock</legend>
               <label className="stk-check">
                 <input type="checkbox" checked={locked} onChange={(e) => toggleOwner(e.target.checked)} />
@@ -2548,8 +2583,13 @@ export function StarkPage() {
                 On, only this window can change or restart Stark. A copied build has no key, so it
                 can’t claim to be yours. Off, Stark runs open for anyone.
               </p>
-            </fieldset>
-            <OwnerSettings info={growth} locked={locked} onChange={reloadGrowth} />
+            </fieldset>}
+            {tab === 'Skills' && <Skills onUse={(name) => {
+              setShowSettings(false);
+              setDraft(`Use the ${name.replace(/-/g, ' ')} skill: `);
+              document.getElementById('stk-input')?.focus();
+            }} />}
+            {tab === 'Connections' && <>
             <Connections />
             <fieldset>
               <legend>Phone</legend>
@@ -2590,6 +2630,16 @@ export function StarkPage() {
                 Unpairing blocks phones from this PC, but AI keys already copied stay on the phone. If a phone is lost, replace your AI keys.
               </p>
             </fieldset>
+            </>}
+            {tab === 'Advanced' && <>
+            <fieldset>
+              <legend>More tools</legend>
+              <div className="stk-links">
+                {([['/data-sources', 'Your files and data'], ['/agents', 'Agents'], ['/dashboard', 'Usage'], ['/logs', 'Logs'], ['/settings', 'AI providers'], ['/chat', 'Old chat page']] as const).map(([to, name]) => (
+                  <button key={to} type="button" className="stk-reset" onClick={() => navigate(to)}>{name}</button>
+                ))}
+              </div>
+            </fieldset>
             <fieldset>
               <legend>Credits</legend>
               <p className="stk-hint">Created by Badal.</p>
@@ -2604,6 +2654,7 @@ export function StarkPage() {
             <button className="stk-reset" onClick={() => update(DEFAULTS)}>
               Reset to defaults
             </button>
+            </>}
           </aside>
         </div>
       )}
@@ -2692,6 +2743,9 @@ function Meter({ label, pct, value, spark, mini, warn = 'high' }: { label: strin
     </div>
   );
 }
+
+/** The parts of Settings, in the order of their tabs. */
+const TABS = ['Voice', 'Connections', 'Skills', 'Advanced'] as const;
 
 const CSS = `
 .stk{--bg:#060716;--night:#1b1650;--panel:rgba(12,12,34,.5);--line:color-mix(in srgb,var(--acc) 28%,transparent);--text:#fdf3e4;--muted:#b3acd0;
@@ -2920,6 +2974,21 @@ const CSS = `
 .stk-grow dt{color:var(--muted)}.stk-grow dd{margin:0;text-align:right}
 .stk-rings{transition:opacity .4s;opacity:.6}
 .stk-status{display:flex;align-items:center;gap:10px;font:600 13px/1 "Cascadia Mono",Consolas,monospace;letter-spacing:.35em;text-transform:uppercase;color:var(--acc)}
+.stk-answer{width:min(720px,88vw);max-height:26vh;overflow-y:auto;text-align:center;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.stk-answer small{display:block;margin-bottom:8px;color:var(--muted);font-size:14px}
+.stk-answer p{margin:0;font-size:clamp(17px,1.5vw,21px);line-height:1.5;white-space:pre-wrap;text-wrap:pretty}
+.stk-told .stk-core{width:min(36vh,40vw,380px)}
+.stk-told .stk-live:empty{display:none}
+.stk-tabs{display:grid;grid-template-columns:repeat(4,auto);gap:4px;padding:4px;border:1px solid var(--line);border-radius:12px;position:sticky;top:0;z-index:1;background:#0d0716}
+.stk-tabs button{min-height:40px;padding:0 6px;border:0;border-radius:9px;background:none;color:var(--muted);font:600 13px/1 inherit;cursor:pointer}
+.stk-tabs button:hover{color:var(--text)}
+.stk-tabs button[aria-selected=true]{background:color-mix(in srgb,var(--acc) 22%,transparent);color:var(--text)}
+.stk-links{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stk-skills{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.stk-skills button{width:100%;padding:10px 12px;text-align:left;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--text);cursor:pointer;font:inherit}
+.stk-skills button:hover{border-color:var(--acc)}
+.stk-skills b{display:block;font-size:14px;text-transform:capitalize}
+.stk-skills span{color:var(--muted);font-size:12.5px;line-height:1.4}
 .stk-live{min-height:1.6em;max-width:min(560px,80vw);margin:0;text-align:center;font-size:17px;color:var(--text);opacity:.9}
 .stk-dot{width:8px;height:8px;border-radius:50%;background:var(--acc);box-shadow:0 0 10px var(--acc)}
 .stk-listening .stk-dot,.stk-speaking .stk-dot{animation:stk-blink 1.2s ease-in-out infinite}
@@ -2949,6 +3018,7 @@ const CSS = `
 .stk-actions b{color:var(--acc);font-weight:600}
 .stk-actions time{font-size:12px}
 .stk-actions code{font:12px/1.4 "Cascadia Mono",Consolas,monospace;color:var(--text,#cfe)}
+.stk-drawer>*,.stk-drawer label>*,.stk-drawer .stk-tip>*{min-width:0;max-width:100%}
 .stk-drawer h2{margin:0;font:600 13px/1 "Cascadia Mono",Consolas,monospace;letter-spacing:.3em;text-transform:uppercase;color:var(--acc)}
 .stk-drawer label,.stk-drawer fieldset{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;border:0;font-size:14px;color:var(--muted)}
 .stk-drawer legend{margin-bottom:8px}

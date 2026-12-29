@@ -2,18 +2,13 @@
 
 from __future__ import annotations
 
-# "Stark" rendered in the figlet "standard" font. Stored as plain text
-# (no inline Rich markup) so the backslashes in the glyphs don't collide with
-# Rich's [tag] markup or Python raw-string escaping — colour is applied at
-# print time via a style argument. The "standard" font renders a clearly
-# readable capital J (the bottom-left \___/ hook), unlike the cramped prior
-# art where the J read as an I.
+# "Stark" in the figlet "standard" font, as plain text: colour is added when printed.
 _WORDMARK = (
-    " _   _ _ _                   ",
-    "| | | | | |_ _ __ ___  _ __  ",
-    "| | | | | __| '__/ _ \\| '_ \\ ",
-    "| |_| | | |_| | | (_) | | | |",
-    " \\___/|_|\\__|_|  \\___/|_| |_|",
+    " ____  _             _    ",
+    "/ ___|| |_ __ _ _ __| | __",
+    "\\___ \\| __/ _` | '__| |/ /",
+    " ___) | || (_| | |  |   < ",
+    "|____/ \\__\\__,_|_|  |_|\\_\\",
 )
 
 _TAGLINE = "Personal AI, On Personal Devices"

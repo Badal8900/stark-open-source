@@ -244,6 +244,8 @@ _VK = {
     "right": 0x27,
     "pageup": 0x21,
     "pagedown": 0x22,
+    "plus": 0xBB,
+    "minus": 0xBD,
     "home": 0x24,
     "end": 0x23,
     "insert": 0x2D,
