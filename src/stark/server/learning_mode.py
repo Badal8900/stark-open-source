@@ -34,6 +34,7 @@ from typing import Any
 from urllib.parse import quote, urlencode, urljoin, urlparse
 
 from stark.core.paths import get_config_dir
+from stark.server import library
 from stark.server.assistant_tools import _S, _asked, _fn, _untrusted, push_event
 from stark.server.stark_safety import _lock, db, looks_secret, redact
 
@@ -175,6 +176,27 @@ def _learn_now() -> None:
         logger.warning("Learning from the talk failed", exc_info=True)
 
 
+# Only what the user says about themselves, or corrects, can teach a lasting fact.
+_ABOUT_ME = re.compile(
+    r"\b(i|i'?m|i'?ve|i'?d|my|mine|me|we|we'?re|our|ours|us|no|not|wrong|actually|correct|remember|always|never"
+    r"|main|mai|mera|meri|mere|mujhe|hum|hamara|hamari|humara|mane|maru|mari|mara|ame|amaru)\b"
+    r"|मैं|मेर|मुझ|हम|હું|માર|મને|અમ",
+    re.I,
+)
+# What happened in one talk isn't a fact about the user.
+_PASSING = re.compile(
+    r"\b(is|was|are|were) (currently |now |just )?(asking|inquiring|enquiring|requesting|wondering|checking|looking|"
+    r"talking|speaking|testing|trying|saying|telling|greeting|searching|interested in knowing|a customer|curious)\b"
+    r"|\b(asked|wants? to know|wanted to know|would like to know|wants (the assistant|stark|you) to|right now|today|tonight|at the moment|currently)\b"
+    r"|\b(voice (commands?|assistant)|the assistant)\b",
+    re.I,
+)
+
+
+def _lasting(fact: str, source: str) -> bool:
+    return bool(_ABOUT_ME.search(source)) and not _PASSING.search(fact)
+
+
 def _words(text: str) -> str:
     return " ".join(re.findall(r"[^\W_]+", text.lower()))
 
@@ -199,6 +221,9 @@ def learn_from(said: list[str]) -> list[str]:
         tools=False,
         model=stark_brain.BRAIN_MODEL,
     )
+    # The small local model writes junk notes; when it only stood in, learn nothing.
+    if stark_brain._ROUTE["mode"] == "local" and not stark_brain._only_local():
+        return []
     found = re.search(r"\[.*\]", reply.get("content") or "", re.S)
     try:
         items = json.loads(found[0]) if found else []
@@ -212,6 +237,9 @@ def learn_from(said: list[str]) -> list[str]:
         if len(quote.split()) < 2 or not any(quote in s for s in spoken):
             continue
         if not fact or looks_secret(fact) or fact in told:
+            continue
+        source = next(s for s, w in zip(said, spoken) if quote in w)
+        if not _lasting(fact, source):
             continue
         with _lock, _db() as con:
             old = item.get("replaces")
@@ -228,7 +256,16 @@ def learn_from(said: list[str]) -> list[str]:
             )
         if added:
             new.append(fact)
+    if new:
+        _copy()
     return new
+
+
+def _copy() -> None:
+    try:
+        library.mirror()
+    except Exception:  # only the readable copy: the memory itself is safe
+        logger.warning("Writing the memory folders failed", exc_info=True)
 
 
 def facts(limit: int = 60) -> list[str]:
@@ -245,9 +282,10 @@ def forget(words: str) -> int:
     with _lock, _db() as con:
         n = con.execute("DELETE FROM learned WHERE fact LIKE ?", (like,)).rowcount
         n += con.execute("DELETE FROM lessons WHERE task LIKE ?", (like,)).rowcount
-        return (
-            n + con.execute("DELETE FROM studied WHERE topic LIKE ?", (like,)).rowcount
-        )
+        n += con.execute("DELETE FROM studied WHERE topic LIKE ?", (like,)).rowcount
+    n += library.forget(words)
+    _copy()
+    return n
 
 
 # -- reading the web -------------------------------------------------------------
@@ -451,6 +489,7 @@ def study(topic: str, daily: bool = False, read: Any = None) -> str:
             "daily=max(daily, excluded.daily)",
             (topic, notes, sites, time.time(), int(daily)),
         )
+    _copy()
     first = notes.split("\n", 1)[0].strip()
     also = f" and {len(opinions)} other AIs" if opinions else ""
     return f"I've studied {topic} from {len(found)} sites{also}. {first}"
@@ -547,7 +586,7 @@ def grow(now: float | None = None) -> str | None:
     if gap:
         topic, intro = gap[0], "Earlier I couldn't answer you, so I looked into it."
     else:
-        known = facts()
+        known = library.facts() + facts()
         if len(known) < 3 or _kv("self_topic") == day:
             return None
         _kv("self_topic", day)
@@ -569,28 +608,7 @@ def grow(now: float | None = None) -> str | None:
 FREE_A_DAY = 6  # topics read about in free time per day
 FREE_AFTER_S = 600  # nobody touched the PC for this long
 # Read when his owner's own work doesn't suggest something better.
-CURRICULUM = (
-    "clear explanation and teaching",
-    "small business bookkeeping",
-    "computer security basics",
-    "python programming",
-    "speech recognition",
-    "negotiation techniques",
-    "spreadsheet formulas",
-    "personal finance basics",
-    "electrical safety at home",
-    "statistics and probability",
-    "computer networks",
-    "project management",
-    "marketing fundamentals",
-    "large language model agents",
-    "human memory and learning",
-    "indian history",
-    "hindi grammar",
-    "logic and reasoning",
-    "nutrition and cooking",
-    "machine translation indian languages",
-)
+CURRICULUM = library.curriculum()  # finance, marketing, tech, business, general in turn
 
 
 def _free() -> bool:
@@ -630,7 +648,7 @@ def free_time(now: float | None = None) -> str | None:
     _kv("free_study", f"{day} {done + 1}")
     with _lock, _db() as con:
         had = {r[0].lower() for r in con.execute("SELECT topic FROM studied")}
-    known, topic = facts(), ""
+    known, topic = library.facts() + facts(), ""
     if len(known) >= 3 and done % 2 == 0:  # half for his owner's work, half to grow
         ask = f"Notes:\n{chr(10).join(known)}\n\nAlready studied: {', '.join(sorted(had))}"
         msg = b._chat(
@@ -801,15 +819,32 @@ def today() -> str:
     return out
 
 
+_TRIED: dict[str, float] = {}
+
+
+def _due(now: float) -> str:
+    """The daily topic that has waited longest. One that failed waits two hours, so it
+    can't keep the others from their turn."""
+    old = [
+        (ts, t)
+        for t, ts in _daily()
+        if now - ts > 22 * 3600 and now - _TRIED.get(t, 0) > 7200
+    ]
+    if not old:
+        return ""
+    topic = min(old)[1]
+    _TRIED[topic] = now
+    return topic
+
+
 def _refresh() -> None:
     """Every ten minutes: the daily topics again, then a step of learning by itself."""
     while True:
         time.sleep(600)
         try:
-            old = [t for t, ts in _daily() if time.time() - ts > 22 * 3600]
-            if old and enabled():
+            if enabled() and (topic := _due(time.time())):
                 with _BUSY:
-                    study(old[0], daily=True)
+                    study(topic, daily=True)
             elif 9 <= time.localtime().tm_hour < 21:  # it speaks: not at night
                 with _BUSY:
                     said = grow()
@@ -834,7 +869,7 @@ def notes_for(question: str) -> str:
     """Studied notes about what the user asks, as untrusted data; "" if none."""
     want = _keys(question)
     with _lock, _db() as con:
-        rows = con.execute("SELECT topic, notes, sources, ts FROM studied").fetchall()
+        rows = con.execute("SELECT topic, notes, sources, ts FROM studied WHERE notes!=''").fetchall()
     hits = []
     for topic, notes, sources, ts in rows:
         keys = _keys(topic)
@@ -853,7 +888,10 @@ def summary() -> str:
     known = facts(200)
     with _lock, _db() as con:
         topics = [
-            r[0] for r in con.execute("SELECT topic FROM studied ORDER BY ts DESC")
+            r[0]
+            for r in con.execute(
+                "SELECT topic FROM studied WHERE notes!='' ORDER BY ts DESC"
+            )
         ]
     if not known and not topics:
         return (

@@ -79,6 +79,8 @@ def make(now: float | None = None) -> Path | None:
             for name in FILES:
                 if (home / name).is_file():
                     z.write(home / name, name)
+            for path in sorted((home / "memory" / "me").glob("*.md")):
+                z.write(path, f"memory/me/{path.name}")  # what the owner wrote himself
         part.replace(out)
     finally:
         snap.unlink(missing_ok=True)

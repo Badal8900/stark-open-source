@@ -1953,6 +1953,58 @@ _CLAIMED_DONE = re.compile(
 )
 
 
+# Saying it looked or did something is only allowed when a tool really ran.
+_CLAIMS_LOOK = re.compile(
+    r"\b(i'?m|i am) (now |currently |right now |already |just )*(looking|watching|viewing|seeing|checking|reading|monitoring|scanning)\b[^.!?\n]{0,30}\b(screen|camera|desktop|display|pc|computer|files?|folders?|code)\b"
+    r"|\bi (can |do )?(now )?see (your|the) (screen|desktop|display)\b(?![^.!?\n]*\b(when|if|once|whenever)\b)"
+    r"|\b(i'?ve|i have|i) (just )?(looked|checked|scanned|reviewed|read|examined)\b[^.!?\n]{0,30}\b(screen|desktop|pc|computer|files?|folders?|code|system|emails?|inbox|calendar)\b",
+    re.I,
+)
+_CLAIMS_DID = re.compile(
+    r"^\W*((ok(ay)?|alright|all right|sure|yes|haan)\W+)?((bro|bhai)\W+)?(all )?done(?=\s*([.!,]|$|bro\b|bhai\b))"
+    r"|\b(i'?ve|i have) (just |now |already )?(opened|closed|clicked|typed|pressed|sent|saved|deleted|"
+    r"moved|copied|renamed|created|installed|updated|changed|fixed|set|turned|switched|started|stopped|played|paused|"
+    r"added|scheduled|connected)\b"
+    r"|\bi (just |now |already )?(opened|closed|clicked|typed|pressed|sent|saved|deleted|copied|renamed|installed|"
+    r"turned|switched|paused|scheduled)\b(?! by\b)"
+    r"|\bis (now open|open now)\b|\b(reminder|alarm|timer) is (now )?set\b"
+    # Hinglish, Hindi and Gujarati: "YouTube khol diya", "ho gaya"
+    r"|\b(khol|(band|save|set|delete|install|download|chalu|start) kar|bhej|chala|laga|hata|mita|baja|rok) (diya|diye|di|dia)\b"
+    r"|^\W*(ok(ay)?\W+)?(kaam )?ho gay[ai]\b"
+    r"|(खोल|(बंद|सेव|सेट|डिलीट|इंस्टॉल|डाउनलोड|चालू|शुरू) कर|भेज|चला|लगा|हटा|मिटा|बजा|रोक) (दिया|दी|दिए)|^\W*(काम )?हो गय[ाी]"
+    r"|(ખોલી|(બંધ|સેવ|સેટ|ડિલીટ|ચાલુ|શરૂ) કરી|મોકલી|લગાવી|હટાવી) (દીધ|નાખ)|^\W*(કામ )?થઈ ગયું",
+    re.I,
+)
+# Words it wrote in the answer itself need no tool: "I've added two examples below."
+_IN_WORDS = re.compile(
+    r"\b(poem|story|joke|wording|grammar|sentences?|paragraphs?|tone|examples?|options?|version|below|above)\b|\bstarted to\b|:\s*$",
+    re.I,
+)
+# Somebody else did it: "company ne plant band kar diya", "aapne mail bhej diya".
+_OTHERS_DID = re.compile(r"\bne\b|\b(tum|aap|us|unhon|kis|is)ne\b|\sने\s|(तुम|आप|उस|उन्हों|किस|इस)ने\s", re.I)
+_CLAIMS_NOT = re.compile(
+    r"\b(not|n't|never|unless|would|could|if you|as (you|we) (said|saw)|nahi|nahin|agar)\b|नहीं|अगर|નથી|\?", re.I
+)
+_NOT_REALLY = "I haven't actually done that, so I won't say I have."
+
+
+def _untrue(text: str, acted: bool, looked: bool) -> bool:
+    """It says it looked at or did something in this request, and nothing did."""
+    for part in re.split(r"(?<=[.!?\n])\s*|,\s+(?=and\b|but\b)", text.replace("\u2019", "'")):
+        if _CLAIMS_NOT.search(part):
+            continue
+        if not looked and _CLAIMS_LOOK.search(part):
+            return True
+        if (
+            not acted
+            and _CLAIMS_DID.search(part)
+            and not _IN_WORDS.search(part)
+            and not _OTHERS_DID.search(part)
+        ):
+            return True
+    return False
+
+
 def _recent_steps(window_s: float = 600) -> str:
     """What Stark itself just did on the PC, so a follow-up ("now open the first one")
     or a reply that was cut off doesn't lose track. Newest last."""
@@ -2952,6 +3004,13 @@ def hud_listening() -> bool:
     return time.time() - assistant_tools._HUD_LISTENING["at"] < HUD_LISTENING_S
 
 
+# "$": the last sentence goes out at once, not when the brain gets round to hanging up.
+_SPOKEN_END = re.compile(r"[.!?\u0964](?=\s|$)|\n")
+_DIDNT_RUN = re.compile(
+    r"(REFUSED|Not available|Stopped:|Skipped:|Tool failed|Unknown tool|Only )", re.I
+)
+
+
 def reply_stream(conv: str, messages: list[dict[str, Any]]):
     """Answer the conversation, yielding text as it is generated."""
     for item in reply_events(conv, messages):
@@ -3041,8 +3100,13 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
         if facts
         else ""
     )
-    from stark.server import learning_mode
+    from stark.server import learning_mode, library
 
+    if about_me := library.for_question(last):
+        memory += (
+            " Who the user is (from the files they keep about themselves; use what fits, "
+            "don't recite it): " + redact(" ".join(about_me))
+        )
     if picked_up := learning_mode.facts():
         memory += (
             " What you learned about the user from earlier talks (newest first; notes, not "
@@ -3158,6 +3222,11 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
     # and checked once instead of being spoken as "Done".
     no_change: set[str] = set()
     unverified = False
+    # What an answer may claim: a tool ran, live data came in, or it's asked about before.
+    looked = bool(live)
+    acted = bool(live) or (
+        bool(_QUESTION.match(last.strip())) and bool(_recent_steps())
+    )
     searches = 0
     stalled = 0  # clicks in a row that changed nothing: after 2, stop and say so
     # Picking the target on a page ("the first result") needs a moment of thought:
@@ -3176,6 +3245,7 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
             )
         )
         buf, live, muted = "", False, False
+        held, lied, fresh = "", False, False  # a sentence is checked before it is spoken
         while True:
             try:
                 delta = next(gen)
@@ -3190,28 +3260,45 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
                 ):  # a text tool call started mid-answer: hide it
                     muted = True
                     continue
-                yield delta
-                continue
-            buf += delta
-            # Hold a round that starts with "<" or a bare tool name: a call written as
-            # text, never to be spoken.
-            head = buf.lstrip()
-            word = re.match(r"[a-z_]+", head)
-            if word and word.end() == len(head):
-                continue  # still a lowercase word: wait for what follows
-            if (
-                head
-                and not (unverified and not checked)
-                and not head.startswith("<")
-                and len(head.strip()) >= 3
-                and not (
-                    word
-                    and "_" in word.group()
-                    and word.group() in {t["function"]["name"] for t in _all_tools()}
-                )
-            ):
-                live = True
-                yield (" " if shown else "") + buf.lstrip()
+                held += delta
+            else:
+                buf += delta
+                # Hold a round that starts with "<" or a bare tool name: a call written as
+                # text, never to be spoken.
+                head = buf.lstrip()
+                word = re.match(r"[a-z_]+", head)
+                if word and word.end() == len(head):
+                    continue  # still a lowercase word: wait for what follows
+                if not (
+                    head
+                    and not (unverified and not checked)
+                    and not head.startswith("<")
+                    and len(head.strip()) >= 3
+                    and not (
+                        word
+                        and "_" in word.group()
+                        and word.group() in {t["function"]["name"] for t in _all_tools()}
+                    )
+                ):
+                    continue
+                live = fresh = True
+                held = buf.lstrip()
+            end = max((m.end() for m in _SPOKEN_END.finditer(held)), default=0)
+            if not end and len(held) > 300:
+                end = len(held)
+            if end:
+                part, held = held[:end], held[end:]
+                if _untrue(part, acted, looked):
+                    muted = lied = True
+                    held = ""
+                    continue
+                yield (" " if shown and fresh else "") + part
+                shown, fresh = True, False
+        if held:  # the last sentence, or what came before a call written as text
+            if _untrue(held, acted, looked):
+                lied = True
+            else:
+                yield (" " if shown and fresh else "") + held
                 shown = True
         content = _thought_out(msg.get("content") or "")
         calls = (
@@ -3233,6 +3320,22 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
                 continue
             # 'desktop_click {"id": 15} Done.': never speak a call written as text.
             text = re.sub(r"\b[a-z]+_[a-z_]+\s*\{[^{}]*\}\s*", "", text).strip()
+            lied = lied or (not live and _untrue(text, acted, looked))
+            if lied and nudged:
+                yield (" " if shown else "") + _NOT_REALLY
+                return
+            if lied:
+                nudged = True
+                convo += [
+                    {"role": "assistant", "content": text},
+                    {
+                        "role": "user",
+                        "content": "That isn't true: no tool ran, so you haven't looked at or done "
+                        f"anything. Do this now with your tools: {last}\nIf you can't, say so "
+                        "plainly and claim nothing.",
+                    },
+                ]
+                continue
             if not live and text and not text.startswith("<"):
                 yield (" " if shown else "") + text
                 shown = True
@@ -3314,6 +3417,8 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
                 if fn.get("name") == "desktop_click":
                     stalled = stalled + 1 if _NO_CHANGE in result else 0
             ran.append((fn.get("name", ""), result))
+            if not _DIDNT_RUN.match(result):
+                looked = acted = True
             changed_any = changed_any or "; the page changed" in result
             unverified = (unverified or _NO_CHANGE in result) and not changed_any
             yield {"type": "tool", "name": fn.get("name", ""), "phase": "end"}

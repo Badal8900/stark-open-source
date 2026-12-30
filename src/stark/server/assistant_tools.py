@@ -687,6 +687,9 @@ def run(name: str, args: dict[str, Any], said: str) -> Any:
             con.execute(
                 "DELETE FROM memory WHERE id <= (SELECT MAX(id) - 200 FROM memory)"
             )
+        from stark.server import learning_mode
+
+        learning_mode._copy()
         return f"Remembered: {fact}"
 
     if name == "forget":
@@ -703,9 +706,10 @@ def run(name: str, args: dict[str, Any], said: str) -> Any:
         return f"Forgot {n} thing(s)." if n else "I had nothing like that saved."
 
     if name == "recall":
-        from stark.server import learning_mode
+        from stark.server import learning_mode, library
 
         return {
+            "about_the_user": library.me(),
             "remembered": memory_facts(200),
             "learned_from_talks": learning_mode.facts(200),
         }

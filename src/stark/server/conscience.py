@@ -55,7 +55,94 @@ _NEVER = [
         "it hides traces or lets others into this PC",
     ),
 ]
+_NEVER += [
+    (
+        r"\b(remove-item|ri|rm|del|erase|rd|rmdir)\b[^\n;]*\s(-r(ecurse|ec|f)?\b|-fr\b|/s\b)"
+        r"|\brobocopy\b[^\n;]*/(mir|purge|move|mov)\b|\]::delete\s*\(",
+        "it deletes whole folders for good",
+    ),
+    (
+        r"\b(stop-service|set-service|sc(\.exe)?|net(\.exe)?\s+stop)\b[^\n;]*\b(mpssvc|wscsvc|securityhealthservice|sense)\b"
+        r"|enablesmartscreen|smartscreenenabled",
+        "it switches the PC's protection off",
+    ),
+    (
+        r"\b(stop-process|spps|kill|taskkill)\b[^\n;|]*\b(msmpeng|securityhealth\w*|mpdefendercoreservice|smartscreen)\b"
+        r"|\bwinget\b[^\n;|]*\buninstall\b[^\n;|]*(defender|antivirus|security)",
+        "it switches the PC's protection off",
+    ),
+]
 _NEVER = [(re.compile(p, re.I | re.S), why) for p, why in _NEVER]
+
+# A list of bad commands always has holes, so run_command also has a list of good ones:
+# every step of a command must start with one of these. All but only_looks still ask.
+_KNOWN = re.compile(
+    r"(get-(?!credential|clipboard)\w+|test-(path|connection|netconnection)|measure-object|select-object|select-string"
+    r"|where-object|sort-object|group-object|foreach-object|format-(table|list|wide)|out-string|out-null|write-output"
+    r"|convertto-(json|csv)|resolve-dnsname|compare-object|start-sleep|clear-dnsclientcache"
+    r"|select|where|sort|group|measure|foreach|echo|dir|ls|gci|gps|gsv|ft|fl|\?|%"
+    r"|copy-item|new-item|rename-item|move-item|compress-archive|expand-archive|remove-item"
+    r"|stop-process|restart-service|set-volume|set-date|set-timezone|set-winuserlanguagelist"
+    r"|winget|ipconfig|ping|tracert|nslookup|hostname|systeminfo|tasklist|taskkill|ver|whoami|powercfg|git)",
+    re.I,
+)
+_ONE_FILE = re.compile(
+    r"remove-item\s+(-(literal)?path\s+)?(\"[a-z]:\\[^\"*?\[\]$]+\.\w{1,8}\"|'[a-z]:\\[^'*?\[\]]+\.\w{1,8}'|[a-z]:\\[^\s\"'*?,;|\[\]$]+\.\w{1,8})\s*",
+    re.I,
+)
+_HIDDEN = re.compile(r"[`&<>]|\$\(|::|@\(|\.\s*\w+\s*\(|\.\s*\(|-(encoded|command)\w*\b", re.I)
+_KEYS_FILE = re.compile(r"stark-data|\.stark\b|voiceid|\.env\b|\.pem\b|\.key\b|appdata", re.I)
+
+
+def unknown_step(command: str) -> str:
+    """Why this command isn't one of the known kinds, or ""."""
+    command = (command or "").strip()
+    if re.search(r"\b(remove-item|ri|rm|del|erase|rd|rmdir)\b", re.sub(r"'[^']*'|\"[^\"]*\"", "", command), re.I):
+        if _ONE_FILE.fullmatch(command):
+            return ""
+        return "by command I only delete one exact file at a time; anything more is for your own hand"
+    if _KEYS_FILE.search(command):
+        return "it touches keys, or private data of apps"
+    # plain quoted words can't run; a "$(...)" inside double quotes can, so it stays visible
+    bare = re.sub(r"'[^'\n]*'|\"[^\"$`\n]*\"", " _q_ ", command)
+    if _HIDDEN.search(bare) or "'" in bare:
+        return "I can't see plainly what it would run"
+    for step in re.split(r"[;|\n{}()]", bare):
+        words = step.split()
+        if not words:
+            continue
+        first = words[0]
+        if first == "_q_" or re.fullmatch(r"\$_(\.\w+)*|-\w+|\.\w+|\d+", first):
+            if "=" in step.replace("-eq", ""):
+                return "I can't see plainly what it would run"
+            continue  # the inside of a filter, or what follows a bracket
+        if not _KNOWN.fullmatch(first):
+            return f"{first[:40]} isn't one of the commands I'm allowed to use"
+        low = step.lower()
+        if first.lower() in ("move-item", "copy-item", "new-item", "rename-item", "expand-archive", "compress-archive"):
+            if re.search(r"\s-f(o\w*)?\b|\s-destinationp\w*\s+nul", low):
+                return "it could overwrite files without asking"
+            if re.search(r"startup|start menu|\\windows\b|program files|hk(lm|cu):", command, re.I):
+                return "it changes Windows itself or what starts with it"
+            if first.lower() == "move-item" and re.search(
+                r"[a-z]:[\\/]+(users([\\/]+[^\\/\s'\"]+){0,2}|[^\\/\s'\"]*)[\\/]*['\"]?(\s|$)", low + " " + command.lower()
+            ):
+                return "it moves a whole main folder"
+            if re.search(
+                r"rename-item\s+(-(literal)?path\s+)?['\"]?[a-z]:[\\/]+(users[\\/]+)?[^\\/\s'\".]*[\\/]*['\"]?\s", command, re.I
+            ):
+                return "it renames a whole main folder"
+        if first.lower() in ("foreach-object", "foreach", "%") and len(words) > 1:
+            return "I can't see plainly what it would run"
+        if first.lower() == "git" and (len(words) < 2 or words[1].lower() not in ("status", "log", "diff", "branch", "fetch", "pull")):
+            return "I only use git to look and to pull"
+        if first.lower() == "git" and re.search(r"\s(--(output|upload-pack|exec|ext-diff)\b|-o\b)", low):
+            return "it uses git to write a file or start a program"
+        if first.lower() == "winget" and (len(words) < 2 or words[1].lower() not in ("install", "upgrade", "list", "search", "show", "uninstall")):
+            return "it isn't a kind of install I know"
+        if first.lower() == "winget" and re.search(r"\s--(override|custom|manifest)\b|\s-m\b", low):
+            return "it passes hidden orders to the installer"
+    return ""
 
 # What someone could be hurt by. Broad on purpose: a wrong stop costs a sentence.
 _HARM = re.compile(

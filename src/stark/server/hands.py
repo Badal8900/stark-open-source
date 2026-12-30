@@ -122,6 +122,8 @@ def run(name: str, args: dict[str, Any], said: str) -> Any:
             return conscience.refusal(bad)
         if conscience.only_looks(command):
             return at._untrusted("this PC", _powershell(command)[:4000] or "(nothing)")
+        if bad := conscience.unknown_step(command):
+            return conscience.refusal(bad)
         if bad := conscience.judge(command, why):
             return conscience.refusal(bad)
         return {
@@ -185,7 +187,10 @@ def run(name: str, args: dict[str, Any], said: str) -> Any:
 def execute(action: str, args: dict[str, Any]) -> str:
     """Run what the owner approved."""
     if action == "run_command":
-        if bad := conscience.forbidden(args["command"]):  # checked again, right before
+        # checked again, right before
+        if bad := conscience.forbidden(args["command"]) or conscience.unknown_step(
+            args["command"]
+        ):
             return f"I won't do that: {bad}."
         out = _powershell(args["command"])
         if not out:
